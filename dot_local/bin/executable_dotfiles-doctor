@@ -160,7 +160,7 @@ awk '/^\["\.config\/omarchy\/plugins\// { p = 1; next }
 section "Pinned tools (optional)"
 # Privileged third-party CLIs are pinned to an exact version in mise; flag
 # the ones with a newer release, so they get reviewed and bumped.
-awk -F'"' '/^"(cargo|npm):[^"]+" = "[0-9][^"]*"$/ { print $2, $4 }' \
+awk -F'"' '/^"(cargo|npm|pipx):[^"]+" = "[0-9][^"]*"$/ { print $2, $4 }' \
     "$src/dot_config/mise/config.toml" 2>/dev/null |
     while read -r tool pin; do
         if ! latest=$(timeout 20 mise latest "$tool" 2>/dev/null) || [ -z "$latest" ]; then

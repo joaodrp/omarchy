@@ -1,6 +1,7 @@
 # MCP servers for every agent (Claude Code, Codex, OpenCode, Antigravity).
-# Each runs as `npx -y <package>` through with-agent-secrets, which loads its
-# env from the file refresh-agent-secrets fills from these 1Password references.
+# Each runs `command`, or `npx -y <package>`, through with-agent-secrets, which
+# loads its env from the file refresh-agent-secrets fills from these 1Password
+# references.
 
 [mcp_servers.perplexity]
 package = "@perplexity-ai/mcp-server"
@@ -9,3 +10,9 @@ env = { PERPLEXITY_API_KEY = "op://Personal/Perplexity/api_key" }
 [mcp_servers.context7]
 package = "@upstash/context7-mcp"
 env = { CONTEXT7_API_KEY = "op://Personal/Context7/api_key" }
+
+# Desktop control on Hyprland. Background mode keeps the agent on its own
+# workspaces (90-99), off the human's cursor, focus and workspace; the journal
+# records each action, typed text as a length and digest only.
+[mcp_servers.hypruse]
+command = ["env", "HYPRUSE_BACKGROUND=1", "HYPRUSE_JOURNAL=1", "hypruse"]

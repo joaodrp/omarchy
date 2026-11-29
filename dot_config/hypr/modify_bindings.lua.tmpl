@@ -52,5 +52,8 @@ if cleanup_file then
   require(cleanup).setup({ key = "SUPER + SHIFT + K", seconds = 20 })
 end
 
+-- Emergency stop for an agent driving the desktop through hypruse.
+o.bind("SUPER + ALT + BACKSPACE", "Stop desktop agent", "hypruse stop")
+
 -- <<< dotfiles: personal hyprland <<<
 EOF
