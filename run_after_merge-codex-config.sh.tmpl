@@ -31,7 +31,7 @@ merge_file "$config" '' yq -p toml -o toml '
   .mcp_servers |= with_entries(select(.value.command != "with-agent-secrets"
     or (.key as $k | env(SERVERS) | has($k)))) |
   .mcp_servers += (env(SERVERS) | with_entries(.value = {
-    "command": "with-agent-secrets", "args": ["npx", "-y", .value.package]
+    "command": "with-agent-secrets", "args": (.value.command // ["npx", "-y", .value.package])
   })) |
   .plugins."github@openai-curated".enabled = true |
   .shell_environment_policy.set.QT_QPA_PLATFORM = "offscreen"

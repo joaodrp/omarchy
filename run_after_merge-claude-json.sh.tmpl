@@ -17,5 +17,5 @@ merge_file "$CLAUDE_JSON" '{}' jq --argjson servers "$servers" '
   .mcpServers = ((.mcpServers // {}) | with_entries(select(.value.command != "with-agent-secrets"
     or (.key as $k | $servers | has($k))))) |
   .mcpServers += ($servers | map_values({
-    type: "stdio", command: "with-agent-secrets", args: ["npx", "-y", .package]
+    type: "stdio", command: "with-agent-secrets", args: (.command // ["npx", "-y", .package])
   }))'
