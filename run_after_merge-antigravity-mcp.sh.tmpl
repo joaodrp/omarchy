@@ -1,0 +1,22 @@
+#!/bin/bash
+# Add the MCP servers in .chezmoidata/mcp-servers.toml to Antigravity's
+# ~/.gemini/config/mcp_config.json, shared by the app and agy. Servers load
+# their API keys via the agent-secrets wrapper.
+#
+# Preserves servers added by hand; written only when it changes. Antigravity
+# creates the file empty, so read it with -s and treat empty as {}.
+set -e
+
+{{ template "merge-file.sh" }}
+
+config="$HOME/.gemini/config/mcp_config.json"
+
+servers={{ .mcp_servers | toJson | squote }}
+# Ours are the ones run through with-agent-secrets: drop those no longer listed.
+merge_file "$config" '{}' jq -s --argjson servers "$servers" '
+  (.[0] // {}) |
+  .mcpServers = ((.mcpServers // {}) | with_entries(select(.value.command != "with-agent-secrets"
+    or (.key as $k | $servers | has($k))))) |
+  .mcpServers += ($servers | map_values({
+    command: "with-agent-secrets", args: ["npx", "-y", .package]
+  }))'

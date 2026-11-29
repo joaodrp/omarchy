@@ -1,6 +1,6 @@
-# MCP servers for every agent (Claude Code, Codex, OpenCode). Each runs as
-# `npx -y <package>` through with-agent-secrets, which loads its env from the
-# file refresh-agent-secrets fills from these 1Password references.
+# MCP servers for every agent (Claude Code, Codex, OpenCode, Antigravity).
+# Each runs as `npx -y <package>` through with-agent-secrets, which loads its
+# env from the file refresh-agent-secrets fills from these 1Password references.
 
 [mcp_servers.perplexity]
 package = "@perplexity-ai/mcp-server"
