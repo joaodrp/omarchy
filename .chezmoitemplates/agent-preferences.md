@@ -1,5 +1,6 @@
 {{- /* Shared coding-agent preferences. Rendered into ~/.claude/CLAUDE.md,
-       ~/.codex/AGENTS.md, and ~/.config/opencode/AGENTS.md, each of which
+       ~/.codex/AGENTS.md, ~/.config/opencode/AGENTS.md, and
+       ~/.gemini/GEMINI.md (Antigravity), each of which
        appends its own tool-specific section. Keep everything here portable
        across agents; anything naming a single tool's features belongs in that
        tool's file instead. */ -}}
