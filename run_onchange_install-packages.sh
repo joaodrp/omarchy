@@ -20,6 +20,7 @@ repo=(
     googleworkspace-cli   # gws; Google Workspace CLI (Calendar, Gmail, Drive, ...)
     herdr-core            # hc; Herdr core runtime
     python-huggingface-hub   # hf; Hugging Face model downloads
+    grok-bot              # Grok Bot desktop agent
     go-yq                 # mikefarah/yq; the merge scripts edit TOML with it
     just                  # command runner for project justfiles
     libyaml               # Ruby's psych extension, for mise's precompiled Ruby
