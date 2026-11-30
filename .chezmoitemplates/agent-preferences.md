@@ -86,6 +86,7 @@ In a codebase with a test suite:
   are reverted on the next apply. Editing a source or running `chezmoi apply` needs my
   approval.
 - Always use GNU syntax in scripts (e.g. `sed -i 'pattern'` not `sed -i '' 'pattern'`); my macOS machines have GNU coreutils installed, so GNU-syntax scripts run there too.
+- Invoke commands directly instead of wrapping them in `bash -c`, which triggers manual approval.
 
 ### Research & Web
 
