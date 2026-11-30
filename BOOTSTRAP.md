@@ -32,8 +32,9 @@ everything that chezmoi cannot vendor; loop until it exits 0.
 
    The apply reads secrets by `op://` reference, so they must already exist:
    the Perplexity and Context7 API keys, the Brave Search and Answers API keys,
-   the Readwise access token, the Things Cloud login, and the Control D API
-   token that logs `cdctl` in for the bar widget.
+   the Readwise access token, the Things Cloud login, the UniFi controller URL
+   and API key, and the Control D API token that logs `cdctl` in for the bar
+   widget.
 
    Check: `op account list` lists the account; `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -l` lists keys.
 
