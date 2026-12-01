@@ -8,6 +8,7 @@
 # Idempotent: does nothing while the installed version is the latest. Being
 # offline, or GitHub failing, leaves the installed version in place.
 set -euo pipefail
+shopt -s nullglob
 
 apps=(photocraft lightcraft)
 # Environment for an app's launcher. LightCraft runs through XWayland, for file
@@ -22,7 +23,7 @@ arch=$(uname -m)
 latest_version() {
   # The /releases/latest page redirects to the tag, without the API's rate limit.
   local url
-  url=$(curl -fsSLI --retry 1 --retry-delay 5 -o /dev/null -w '%{url_effective}' "https://github.com/storytold/$1/releases/latest") || return 1
+  url=$(curl -fsSLI --connect-timeout 10 --max-time 15 --retry 1 --retry-delay 5 -o /dev/null -w '%{url_effective}' "https://github.com/storytold/$1/releases/latest") || return 1
   [[ $url =~ /releases/tag/v([0-9][0-9A-Za-z.+-]*)$ ]] || return 1
   echo "${BASH_REMATCH[1]}"
 }
@@ -52,9 +53,7 @@ install_app() (
 integrate_app() {
   local app=$1 current=$root/$1 id=ai.storyteller.$1
   mkdir -p "$HOME/.local/bin" "$HOME/.local/share/applications"
-  for bin in "$current"/bin/*; do
-    ln -sfn "$current/bin/${bin##*/}" "$HOME/.local/bin/${bin##*/}"
-  done
+  ln -sfn "$current/bin/$app" "$HOME/.local/bin/$app"
   # Absolute Exec, so the launcher finds it whatever its PATH.
   local env=${app_env[$app]:-}
   sed "s|^Exec=$app |Exec=${env:+env $env }$HOME/.local/bin/$app |; s|^TryExec=$app\$|TryExec=$HOME/.local/bin/$app|" \
@@ -71,18 +70,31 @@ rm -rf "$root"/.tmp.*
 for app in "${apps[@]}"; do
   installed=$(readlink "$root/$app" 2>/dev/null || true)
   installed=${installed#"$app"-}
+  stamp=$root/.checked-$app
+  integrated=0
+  if [[ -n $installed && -L "$HOME/.local/bin/$app" && -f "$HOME/.local/share/applications/ai.storyteller.$app.desktop" ]]; then
+    integrated=1
+  fi
+  if [[ $integrated -eq 1 && -n "$(find "$stamp" -mmin -1440 2>/dev/null)" ]]; then
+    continue
+  fi
   if ! version=$(latest_version "$app"); then
     echo "artcraft: cannot reach GitHub for $app; keeping ${installed:-none}" >&2
     continue
   fi
+  updated=0
   if [[ $installed != "$version" ]]; then
     if ! install_app "$app" "$version"; then
       echo "artcraft: installing $app $version failed; keeping ${installed:-none}" >&2
       continue
     fi
     echo "artcraft: $app ${installed:-none} -> $version"
+    updated=1
   fi
-  integrate_app "$app"
+  if [[ $updated -eq 1 || $integrated -eq 0 ]]; then
+    integrate_app "$app"
+  fi
+  touch "$stamp"
   # Drop superseded versions.
   find "$root" -mindepth 1 -maxdepth 1 -type d -name "$app-*" ! -name "$app-$version" -exec rm -rf {} +
 done

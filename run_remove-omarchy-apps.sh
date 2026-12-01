@@ -4,15 +4,15 @@
 set -e
 
 # Basecamp and HEY are omarchy's, re-copied on every
-# `omarchy refresh applications`; Claude is the webapp before claude-desktop.
+# `omarchy refresh applications`; Claude is the webapp superseded by claude-desktop.
 REMOVE_DESKTOP_FILES=(
     "Basecamp.desktop"
     "HEY.desktop"
     "Claude.desktop"
 )
 
-# `omarchy webapp remove` also clears the icon and refreshes the desktop
-# database; it is quiet about apps that are already gone.
+apps_dir="$HOME/.local/share/applications"
 for f in "${REMOVE_DESKTOP_FILES[@]}"; do
+    [ -e "$apps_dir/$f" ] || continue
     OMARCHY_REMOVE_NOTIFY=false omarchy webapp remove "${f%.desktop}" >/dev/null 2>&1 || true
 done

@@ -81,6 +81,21 @@ if [ "$(pactl get-default-sink 2>/dev/null)" = "effect_input.Dolby_Balanced" ]; 
     pactl set-default-sink "$sink" || true
 fi
 
+conf_ok() {
+    local conf=$confdir/${installed[2]:-.none} irs
+    [ -r "$conf" ] || return 1
+    irs=$(grep -oE '"/[^"]+\.irs"' "$conf" | head -1 | tr -d '"')
+    [ -z "$irs" ] || [ -r "$irs" ]
+}
+
+# Throttle upstream version checks to once a day while the pinned converter
+# release and installed PipeWire conf are intact.
+checked=$state_dir/checked
+if [ "${installed[0]:-}" = "$release" ] && conf_ok &&
+    [ -n "$(find "$checked" -mmin -1440 2>/dev/null)" ]; then
+    exit 0
+fi
+
 # The converter is pinned; say once when a newer release is out.
 latest=$(curl -fsSL --max-time 10 "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null |
     jq -r '.tag_name // empty' 2>/dev/null) || latest=
@@ -95,10 +110,10 @@ fi
 # Framework's release pages list each download with its SHA256 in one row.
 latest_bundle() {
     local page version
-    page=$(curl -fsSL --retry 2 "$index") || return 1
+    page=$(curl -fsSL --connect-timeout 10 --max-time 15 --retry 2 "$index") || return 1
     version=$(grep -oE 'intel-core-ultra-3/[0-9][0-9.]*' <<<"$page" | sort -uV | tail -1)
     [ -n "$version" ] || return 1
-    page=$(curl -fsSL --retry 2 "$index$version") || return 1
+    page=$(curl -fsSL --connect-timeout 10 --max-time 15 --retry 2 "$index$version") || return 1
     printf '%s\n' "${page//bios-download-row/$'\n'}" |
         grep -m1 'downloads\.frame\.work/driver/' |
         grep -oE 'href="https://downloads\.frame\.work/driver/[^"]+\.exe"|SHA256 · [0-9A-Fa-f]{64}' |
@@ -111,14 +126,8 @@ if ! read -r url sha < <(latest_bundle) || [ -z "${sha:-}" ]; then
 fi
 sha=${sha,,}
 
-conf_ok() {
-    local conf=$confdir/${installed[2]:-.none} irs
-    [ -r "$conf" ] || return 1
-    irs=$(grep -oE '"/[^"]+\.irs"' "$conf" | head -1 | tr -d '"')
-    [ -z "$irs" ] || [ -r "$irs" ]
-}
-
 if [ "${installed[0]:-}" = "$release" ] && [ "${installed[1]:-}" = "$sha" ] && conf_ok; then
+    mkdir -p "$state_dir" && touch "$checked"
     exit 0
 fi
 
@@ -147,13 +156,16 @@ build=$data/builds/$release-${sha:0:12}
 rm -rf "$build"
 mkdir -p "$build"
 fail() {
+    if [ -f "$build/build.log" ]; then
+        cp -f "$build/build.log" "$state_dir/last-build.log" || true
+    fi
     rm -rf "$build"
     notify "Speaker tuning not updated" "$1; the current tuning stays."
     exit 0
 }
 ATMOS_DRIVER_CACHE=$cache/driver-cache python3 "$converter/dolby_to_pipewire.py" "$exe" \
     --variant balanced --target-sink "$sink" --output-dir "$build" --no-activate --no-color \
-    >"$build/build.log" 2>&1 || fail "The converter failed (see $build/build.log)"
+    >"$build/build.log" 2>&1 || fail "The converter failed (see $state_dir/last-build.log)"
 
 mapfile -t confs < <(find "$build" -maxdepth 1 -name '*.conf' -printf '%f\n')
 [ ${#confs[@]} -eq 1 ] || fail "The converter wrote ${#confs[@]} confs"
@@ -164,7 +176,9 @@ cp "$build/$name" "$confdir/.$name.new"
 mv -f "$confdir/.$name.new" "$confdir/$name"
 [ -n "${installed[2]:-}" ] && [ "${installed[2]}" != "$name" ] && rm -f "$confdir/${installed[2]}"
 find "$data/builds" -mindepth 1 -maxdepth 1 ! -path "$build" -exec rm -rf {} +
-printf '%s\n' "$release" "$sha" "$name" "$build" >"$state"
+printf '%s\n' "$release" "$sha" "$name" "$build" >"$state.new"
+mv -f "$state.new" "$state"
+touch "$checked"
 rm -f "$exe"
 
 notify "Speaker tuning updated" "Converter $release, Framework bundle ${url##*/}; it takes effect at the next login."
