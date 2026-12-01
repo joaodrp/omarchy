@@ -141,8 +141,9 @@ if [ -z "$upstream" ]; then
             local f
             for f in /etc/pam.d/sudo /etc/pam.d/polkit-1; do
                 [ -f "$f" ] || continue
-                grep -q 'pam_u2f\.so' "$f" || continue
-                grep -E 'pam_u2f\.so' "$f" | grep -q 'userverification=1' || return 1
+                # Every active line, not just one.
+                ! grep -E '^[[:space:]]*[^#[:space:]].*pam_u2f\.so' "$f" |
+                    grep -qv 'userverification=1' || return 1
             done
         }
         check "YubiKey PAM requires user verification" "chezmoi apply" yubikey_pam_ok
