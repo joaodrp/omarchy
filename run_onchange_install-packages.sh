@@ -22,8 +22,8 @@ repo=(
     python-huggingface-hub   # hf; Hugging Face model downloads
     grok-bot              # Grok Bot desktop agent
     go-yq                 # mikefarah/yq; the merge scripts edit TOML with it
+    inter-font            # mapped over CSS system-ui / -apple-system
     just                  # command runner for project justfiles
-    libyaml               # Ruby's psych extension, for mise's precompiled Ruby
     mosh                  # roaming-resilient shells over Tailscale
     qemu-base edk2-ovmf qemu-hw-usb-host   # headless VMs, UEFI firmware, USB passthrough
     radare2               # disassembler, Windows PE files included
