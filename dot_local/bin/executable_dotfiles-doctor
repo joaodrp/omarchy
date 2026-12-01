@@ -220,6 +220,8 @@ sed -nE 's|^package = "(.+)@([0-9][^"@]*)"$|npm:\1 \2 .chezmoidata/mcp-servers.t
         fi
         if [ "$latest" = "$pin" ]; then
             ok "$tool pinned at its latest release ($pin)"
+        elif [ "$(printf '%s\n' "$latest" "$pin" | sort -V | tail -1)" = "$pin" ]; then
+            ok "$tool pinned at $pin, ahead of mise's latest ($latest)"
         else
             opt "$tool: $latest released, pinned at $pin" \
                 "review the release for security and compatibility, then bump the pin in $file"
