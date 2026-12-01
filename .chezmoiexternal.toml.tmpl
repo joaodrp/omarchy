@@ -5,7 +5,8 @@
 {{ range $id, $repo := dict
     "controld" "omarchy-controld-panel"
     "auto-brightness" "omarchy-auto-brightness"
-    "green-room" "omarchy-green-room" -}}
+    "green-room" "omarchy-green-room"
+    "insta360-link" "omarchy-insta360-link" -}}
 {{   $path := printf ".config/omarchy/plugins/io.github.joaodrp.%s" $id -}}
 {{   $st := lstat (joinPath $.chezmoi.homeDir $path) -}}
 {{   if not (and $st (eq $st.type "symlink")) -}}

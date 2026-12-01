@@ -43,6 +43,9 @@ entries='[
     "id": "io.github.joaodrp.green-room"
   },
   {
+    "id": "io.github.joaodrp.insta360-link"
+  },
+  {
     "id": "harshith.system-monitor"
   },
   {
@@ -73,6 +76,12 @@ if ! command -v cdctl >/dev/null 2>&1; then
     entries=$(jq -c 'map(select(.id != "io.github.joaodrp.controld"))' <<<"$entries")
 fi
 
+# Add the webcam widget only once an Insta360 camera (USB vendor 2e1a) has been
+# attached during an apply; a widget already in the bar stays without it.
+if ! grep -qsx 2e1a /sys/bus/usb/devices/*/idVendor; then
+    entries=$(jq -c 'map(select(.id != "io.github.joaodrp.insta360-link"))' <<<"$entries")
+fi
+
 layout='{
   "left": ["omarchy.menu", "omarchy.workspaces"],
   "centerBegin": ["omarchy.indicators"],
@@ -82,7 +91,8 @@ layout='{
     "omarchy.tray",
     "robzolkos.github", "hass", "omarchy.agents",
     "superwhisper.panel", "omarchy.keyboard-layout",
-    "io.github.joaodrp.green-room", "io.github.joaodrp.portrait-camera",
+    "io.github.joaodrp.green-room", "io.github.joaodrp.insta360-link",
+    "io.github.joaodrp.portrait-camera",
     "omarchy.dropbox", "omarchy.tailscale", "io.github.joaodrp.controld",
     "omarchy.bluetooth", "omarchy.network", "omarchy.audio",
     "io.github.joaodrp.auto-brightness", "omarchy.monitor", "omarchy.power"
