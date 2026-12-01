@@ -18,5 +18,6 @@ merge_file "$config" '{}' jq -s --argjson servers "$servers" '
   .mcpServers = ((.mcpServers // {}) | with_entries(select(.value.command != "with-agent-secrets"
     or (.key as $k | $servers | has($k))))) |
   .mcpServers += ($servers | map_values({
-    command: "with-agent-secrets", args: (.command // ["npx", "-y", .package])
+    command: "with-agent-secrets",
+    args: (["--only", ((.env // {}) | keys | sort | join(",")), "--"] + (.command // ["npx", "-y", .package]))
   }))'
