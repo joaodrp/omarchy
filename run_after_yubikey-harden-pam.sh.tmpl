@@ -4,10 +4,10 @@
 # an enrolled fingerprint on-device (pinverification=0: no PIN fallback), and
 # origin/appid pin the credential to a fixed name rather than pam://$hostname.
 # `omarchy remove security fido2` still strips these lines.
-set -e
+set -euo pipefail
 
-AUTHFILE="{{ .yubikey.authfile }}"
-ORIGIN="{{ .yubikey.origin }}"
+AUTHFILE={{ .yubikey.authfile | squote }}
+ORIGIN={{ .yubikey.origin | squote }}
 OPTS="origin=$ORIGIN appid=$ORIGIN authfile=$AUTHFILE cue userverification=1 pinverification=0"
 
 # Only the rewrite needs root: /etc/fido2 and both PAM files are world-readable.
@@ -16,25 +16,42 @@ OPTS="origin=$ORIGIN appid=$ORIGIN authfile=$AUTHFILE cue userverification=1 pin
 # terminal nobody is watching.
 [ -s "$AUTHFILE" ] || exit 0
 
+stage=""
+cleanup_stage() {
+    [ -n "$stage" ] && sudo rm -f -- "$stage" || true
+}
+trap cleanup_stage EXIT
+
 for f in /etc/pam.d/sudo /etc/pam.d/polkit-1; do
     [ -f "$f" ] || continue
     grep -q 'pam_u2f\.so' "$f" || continue
 
-    # Compare the option tail exactly. A substring test would read a line with
-    # extra options appended (a stray `debug`, say) as already hardened.
-    current=$(sed -n -E \
-        's|^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_u2f\.so[[:space:]]+(.*)$|\1|p' "$f" | head -1)
-    [ "$current" = "$OPTS" ] && continue
-
-    # A pam_u2f line in a shape this does not recognise (a different control
-    # field, say) would otherwise be skipped silently, leaving presence-only
-    # auth in place -- the exact downgrade this script exists to prevent.
-    if [ -z "$current" ]; then
+    # Flag any pam_u2f line whose shape we do not recognize (different control
+    # field, say) so presence-only auth cannot slip past silently.
+    if grep -E 'pam_u2f\.so' "$f" | grep -qvE '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_u2f\.so([[:space:]]+.*)?$'; then
         echo "yubikey-harden-pam: unrecognised pam_u2f line in $f, not hardened" >&2
         continue
     fi
 
-    sudo sed -i -E \
-        "s|^([[:space:]]*auth[[:space:]]+sufficient[[:space:]]+)pam_u2f\.so.*|\1pam_u2f.so $OPTS|" "$f"
+    # Compare every pam_u2f line's option tail exactly (including bare lines
+    # with no options).
+    needs_update=0
+    while IFS= read -r line; do
+        opts=$(sed -E 's|^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_u2f\.so[[:space:]]*||' <<<"$line")
+        if [ "$opts" != "$OPTS" ]; then
+            needs_update=1
+            break
+        fi
+    done < <(grep -E '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_u2f\.so([[:space:]]+.*)?$' "$f")
+    [ "$needs_update" -eq 0 ] && continue
+
+    updated=$(sed -E \
+        "s|^([[:space:]]*auth[[:space:]]+sufficient[[:space:]]+)pam_u2f\.so.*|\1pam_u2f.so $OPTS|" "$f")
+    stage=$(sudo mktemp "$f.new.XXXXXX")
+    printf '%s\n' "$updated" | sudo tee "$stage" >/dev/null
+    sudo chmod --reference="$f" "$stage"
+    sudo chown --reference="$f" "$stage"
+    sudo mv -Tf "$stage" "$f"
+    stage=""
     echo "yubikey-harden-pam: hardened pam_u2f in $f"
 done

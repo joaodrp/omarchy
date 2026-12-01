@@ -11,17 +11,24 @@
 # The authfile is omarchy's own path, where `omarchy setup security fido2`
 # points its pam_u2f lines. `-V` enrols a credential capable of on-device user
 # verification, which is what userverification=1 later demands.
-set -e
+set -euo pipefail
 
-ORIGIN="{{ .yubikey.origin }}"
-AUTHFILE="{{ .yubikey.authfile }}"
+ORIGIN={{ .yubikey.origin | squote }}
+AUTHFILE={{ .yubikey.authfile | squote }}
+AUTHDIR=${AUTHFILE%/*}
 me="$(id -un)"
 
 command -v pamu2fcfg >/dev/null \
     || { echo "omarchy-yubikey-enroll: pamu2fcfg not found (install pam-u2f)" >&2; exit 1; }
 
-tmp="$(mktemp)"
-trap 'rm -f "$tmp"' EXIT
+if [[ -L $AUTHDIR || ( -e $AUTHDIR && ! -d $AUTHDIR ) ]]; then
+    echo "omarchy-yubikey-enroll: $AUTHDIR is not a directory" >&2
+    exit 1
+fi
+if [[ -L $AUTHFILE || ( -e $AUTHFILE && ! -f $AUTHFILE ) ]]; then
+    echo "omarchy-yubikey-enroll: $AUTHFILE is not a regular file" >&2
+    exit 1
+fi
 
 # Read the authfile once, failing closed: it is rewritten whole, so an
 # unreadable one would lose other users' lines. Usernames compare literally.
@@ -41,12 +48,11 @@ case "${1:-}" in
         echo "omarchy-yubikey-enroll: touch the BACKUP key now..." >&2
         # -n prints only ":<credential>", ready to append.
         cred="$(pamu2fcfg -o "$ORIGIN" -i "$ORIGIN" -V -n)"
-        printf '%s%s\n' "$line" "$cred" > "$tmp"
+        entry="${line}${cred}"
         ;;
     "")
         echo "omarchy-yubikey-enroll: touch the key now..." >&2
-        # pamu2fcfg ends its line without a newline.
-        printf '%s\n' "$(pamu2fcfg -o "$ORIGIN" -i "$ORIGIN" -V)" > "$tmp"
+        entry="$(pamu2fcfg -o "$ORIGIN" -i "$ORIGIN" -V)"
         ;;
     *)
         echo "usage: omarchy-yubikey-enroll [--add]" >&2; exit 2
@@ -55,13 +61,33 @@ esac
 
 # Guard against a truncated/garbled ceremony reaching /etc: the line must be
 # this user's and carry at least one credential field.
-head -n1 "$tmp" | awk -F: -v u="$me" '$1 == u && $2 != "" { ok = 1 } END { exit !ok }' \
+awk -F: -v u="$me" '$1 == u && $2 != "" { ok = 1 } END { exit !ok }' <<<"$entry" \
     || { echo "omarchy-yubikey-enroll: unexpected pamu2fcfg output; nothing written" >&2; exit 1; }
-others >> "$tmp"
 
-# 644 root:root is the mode Omarchy's FIDO2 repair enforces: the file holds
-# only public credential mappings, which pam_u2f may read as the user.
-sudo install -D -m 644 -o root -g root "$tmp" "$AUTHFILE"
+other_lines="$(others)"
+if [ -n "$other_lines" ]; then
+    payload="$(printf '%s\n%s\n' "$entry" "$other_lines")"
+else
+    payload="$(printf '%s\n' "$entry")"
+fi
+
+# Stage in a root-owned sibling and rename atomically, avoiding a TOCTOU swap
+# on a caller-owned temp file. Mode 644 keeps the public mapping readable by
+# pam_u2f when running as the user.
+sudo install -d -m 755 -o root -g root "$AUTHDIR"
+stage=""
+cleanup_stage() {
+    if [ -n "$stage" ]; then
+        sudo rm -f -- "$stage" || true
+    fi
+}
+trap cleanup_stage EXIT
+stage=$(sudo mktemp "$AUTHFILE.new.XXXXXX")
+printf '%s\n' "$payload" | sudo tee "$stage" >/dev/null
+sudo chmod 644 "$stage"
+sudo chown root:root "$stage"
+sudo mv -Tf "$stage" "$AUTHFILE"
+stage=""
 echo "omarchy-yubikey-enroll: wrote $AUTHFILE"
 # omarchy's setup adds the pam_u2f lines; with the authfile in place it skips
 # its own registration. Its closing sudo test asks for the password: the lines
