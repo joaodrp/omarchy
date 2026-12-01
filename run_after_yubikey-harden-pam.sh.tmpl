@@ -28,7 +28,8 @@ for f in /etc/pam.d/sudo /etc/pam.d/polkit-1; do
 
     # Flag any pam_u2f line whose shape we do not recognize (different control
     # field, say) so presence-only auth cannot slip past silently.
-    if grep -E 'pam_u2f\.so' "$f" | grep -qvE '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_u2f\.so([[:space:]]+.*)?$'; then
+    # Commented-out lines are inert.
+    if grep -E '^[[:space:]]*[^#[:space:]].*pam_u2f\.so' "$f" | grep -qvE '^[[:space:]]*auth[[:space:]]+sufficient[[:space:]]+pam_u2f\.so([[:space:]]+.*)?$'; then
         echo "yubikey-harden-pam: unrecognised pam_u2f line in $f, not hardened" >&2
         continue
     fi
