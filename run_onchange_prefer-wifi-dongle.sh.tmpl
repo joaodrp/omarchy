@@ -19,15 +19,21 @@ action=$2
 [ -d "/sys/class/net/$iface/wireless" ] || exit 0
 [ -n "${CONNECTION_UUID:-}" ] || exit 0
 
-case "$(readlink -f "/sys/class/net/$iface/device" 2>/dev/null)" in
-    *usb*) want=300 ;;
-    *) want=-1 ;;
-esac
+v4=$(nmcli -g ipv4.route-metric connection show "$CONNECTION_UUID")
+v6=$(nmcli -g ipv6.route-metric connection show "$CONNECTION_UUID")
 
-# Reset to -1 (NM's 600 default) too, or the built-in card keeps the dongle's
-# priority once the dongle is unplugged. Bailing when already correct stops the
-# reapply below retriggering this.
-[ "$(nmcli -g ipv4.route-metric connection show "$CONNECTION_UUID")" = "$want" ] && exit 0
+case "$(readlink -f "/sys/class/net/$iface/device" 2>/dev/null)" in
+    *usb*)
+        [ "$v4" = 300 ] && [ "$v6" = 300 ] && exit 0
+        want=300
+        ;;
+    *)
+        # Only reset profiles carrying the dongle's metric (300) so custom
+        # per-network metrics on machines without a dongle stay intact.
+        [ "$v4" = 300 ] || [ "$v6" = 300 ] || exit 0
+        want=-1
+        ;;
+esac
 
 nmcli connection modify "$CONNECTION_UUID" ipv4.route-metric "$want" ipv6.route-metric "$want"
 nmcli device reapply "$iface"

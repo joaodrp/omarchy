@@ -82,6 +82,12 @@ if ! grep -qsx 2e1a /sys/bus/usb/devices/*/idVendor; then
     entries=$(jq -c 'map(select(.id != "io.github.joaodrp.insta360-link"))' <<<"$entries")
 fi
 
+# Add auto-brightness only on machines with a backlight or ambient light sensor.
+if ! compgen -G '/sys/class/backlight/*' >/dev/null &&
+    ! compgen -G '/sys/bus/iio/devices/iio:device*/in_illuminance_*' >/dev/null; then
+    entries=$(jq -c 'map(select(.id != "io.github.joaodrp.auto-brightness"))' <<<"$entries")
+fi
+
 layout='{
   "left": ["omarchy.menu", "omarchy.workspaces"],
   "centerBegin": ["omarchy.indicators"],
@@ -92,7 +98,6 @@ layout='{
     "robzolkos.github", "hass", "omarchy.agents",
     "superwhisper.panel", "omarchy.keyboard-layout",
     "io.github.joaodrp.green-room", "io.github.joaodrp.insta360-link",
-    "io.github.joaodrp.portrait-camera",
     "omarchy.dropbox", "omarchy.tailscale", "io.github.joaodrp.controld",
     "omarchy.bluetooth", "omarchy.network", "omarchy.audio",
     "io.github.joaodrp.auto-brightness", "omarchy.monitor", "omarchy.power"
@@ -104,6 +109,7 @@ layout='{
 # only while dock.pinned is absent, so seed it from them once; after that the
 # user's own order is kept.
 defaults="${OMARCHY_PATH:-/usr/share/omarchy}/config/omarchy/shell.json"
+[ -r "$defaults" ] || exit 0
 
 merge_file "$config" '{}' jq --argjson entries "$entries" --argjson layout "$layout" \
     --slurpfile defaults "$defaults" '

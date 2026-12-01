@@ -20,4 +20,6 @@ install_root_file "$CONF" 644 "$CONF_CONTENT"
 
 # Apply now (the modprobe.d conf covers future boots / module reloads).
 param=/sys/module/hid_apple/parameters/fnmode
-[ -f "$param" ] && echo 1 | sudo tee "$param" >/dev/null || true
+if [ -f "$param" ] && [ "$(cat "$param" 2>/dev/null)" != 1 ]; then
+    echo 1 | sudo tee "$param" >/dev/null || true
+fi
