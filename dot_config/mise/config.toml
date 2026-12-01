@@ -5,6 +5,9 @@
 "cargo:controld-cli" = "0.4.2"
 # Pinned: third-party and privileged; bump after reviewing the release.
 "cargo:unifly" = "0.15.0"
+# open-360-link-ctl, the Insta360 Link widget's backend; not on crates.io.
+# Pinned (v0.1.5): third-party, controls the webcam; bump after reviewing the diff.
+"cargo:https://github.com/lucasoskorep/open-360-link" = { version = "rev:bbdcde3f0f74cb9ab68c7f45fa99a8cb253f73a6", crate = "open-360-link-cli" }
 "cargo:x-stitch" = "latest"
 go = "latest"
 java = "lts"

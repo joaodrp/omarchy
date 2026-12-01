@@ -46,8 +46,6 @@ aur=(
     wlrctl
     # things3; Things 3 to-dos through Things Cloud, read by the Things widget.
     things3-cloud
-    # open-360-link-ctl; webcam control, the Insta360 Link widget's backend.
-    open-360-link-bin
 )
 
 omarchy pkg add "${repo[@]}"

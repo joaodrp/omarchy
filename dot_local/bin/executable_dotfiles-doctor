@@ -154,8 +154,8 @@ if [ -z "$upstream" ]; then
 fi
 
 section "Pinned repos (optional)"
-# Third-party shell plugins, agent skills, speaker-tuning converter, and ghealth
-# are pinned to a commit; flag the ones whose upstream default branch moved on.
+# Third-party shell plugins, agent skills, speaker-tuning converter, ghealth, and
+# mise git sources are pinned to a commit; flag the ones whose upstream default branch moved on.
 if [ -n "$src" ]; then
 {
     awk '/^\["\.config\/omarchy\/plugins\// { p = 1; next }
@@ -171,6 +171,8 @@ if [ -n "$src" ]; then
         "$src/.chezmoidata/speaker-tuning.toml" 2>/dev/null
     awk -F= '/^COMMIT=[0-9a-f]{40}$/ { print "Google-Health-API/google-health-cli", $2 }' \
         "$src/run_onchange_install-ghealth.sh" 2>/dev/null
+    sed -nE 's|^"cargo:https://github\.com/([^"]+)" = .*"rev:([0-9a-f]{40})".*|\1 \2|p' \
+        "$src/dot_config/mise/config.toml" 2>/dev/null
 } | sort -u |
     while read -r repo sha; do
         if ! cmp=$(timeout 20 gh api "repos/$repo/compare/$sha...HEAD" \
