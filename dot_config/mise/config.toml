@@ -1,18 +1,20 @@
 # The stock agents and CLIs are Omarchy's, declared in /etc/mise/conf.d.
 [tools]
 "cargo:cfspeedtest" = "latest"
-"cargo:controld-cli" = "latest"
+# Pinned: third-party and privileged; bump after reviewing the release.
+"cargo:controld-cli" = "0.4.2"
 # Pinned: third-party and privileged; bump after reviewing the release.
 "cargo:unifly" = "0.15.0"
 "cargo:x-stitch" = "latest"
 go = "latest"
 java = "lts"
 node = "lts"
-# Under mise's download threshold; verified as Brave's own, with build provenance.
-"npm:@brave/brave-search-cli" = { version = "latest", allow_low_downloads = true }
-"npm:@doist/todoist-cli" = "latest"
-# Under mise's download threshold; verified as Readwise's own, with build provenance.
-"npm:@readwise/cli" = { version = "latest", allow_low_downloads = true }
+# Pinned (holds API keys); under mise's download threshold, verified as Brave's own with provenance.
+"npm:@brave/brave-search-cli" = { version = "1.7.0", allow_low_downloads = true }
+# Pinned: holds Todoist credentials and writes agent skills; bump after reviewing the release.
+"npm:@doist/todoist-cli" = "5.12.2"
+# Pinned (holds API token); under mise's download threshold, verified as Readwise's own with provenance.
+"npm:@readwise/cli" = { version = "0.5.11", allow_low_downloads = true }
 # Pinned: third-party and privileged; bump after reviewing the release.
 "npm:agent-browser" = "0.45.0"
 "npm:defuddle-cli" = "latest"

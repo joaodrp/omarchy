@@ -1,0 +1,31 @@
+#!/bin/bash
+# Realize the tools declared in dot_config/mise/config.toml and their
+# post-install artifacts. Keyed on the mise config hash so converged applies
+# skip toolchain installs and skill refreshes: {{ include "dot_config/mise/config.toml" | sha256sum }}
+set -euo pipefail
+
+# mise's cargo backend shells out to cargo, and rustup's bin dir is absent from
+# PATH on a first apply.
+export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
+command -v cargo >/dev/null || omarchy install dev-env rust
+
+mise install
+
+# Browser binaries for agent-browser. The installer takes seconds even when
+# they are already present, so key it on the directory it creates.
+[ -d "$HOME/.agent-browser/browsers" ] || mise exec -- agent-browser install
+
+# cdctl completions: bash-completion lazy-loads by command name from this dir,
+# so no bashrc sourcing is needed. Atomic write so readers never see a half file.
+compdir="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"
+mkdir -p "$compdir"
+tmp=$(mktemp "$compdir/.cdctl.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+mise exec -- cdctl completions bash >"$tmp"
+mv -f "$tmp" "$compdir/cdctl"
+
+# Todoist CLI agent skills; refreshed only when the pinned td version in
+# dot_config/mise/config.toml is bumped after review.
+for agent in claude-code codex pi universal; do
+    mise exec -- td skill install --force "$agent" >/dev/null
+done

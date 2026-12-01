@@ -4,15 +4,20 @@
 # "Show in folder". Each step runs only when its check fails, so a reset such
 # as `omarchy refresh config` rewriting the portal file is repaired on the next
 # apply, and a converged apply changes nothing.
-set -e
+set -euo pipefail
 
 bin="$HOME/.local/bin/strata"
 desktop=io.github.lgse.Strata.desktop
 
-# The installer resolves and verifies the latest stable release itself, and the
-# app updates in place afterwards. It refuses to overwrite an existing binary.
+# Pin the installer script to the v1.1.1 commit rather than a mutable tag, and
+# download to a file before executing so a truncated transfer cannot run.
 if [ ! -x "$bin" ]; then
-    curl -fsSL https://raw.githubusercontent.com/lgse/strata/v1.1.1/install.sh | bash -s -- \
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL --max-time 30 \
+        https://raw.githubusercontent.com/lgse/strata/be3343a5992a2a5497b1a2ee7faa525be18e988f/install.sh \
+        -o "$installer"
+    bash "$installer" \
         --non-interactive --with-desktop-entry --with-raw \
         --without-folder-association --without-file-manager --without-file-chooser \
         --without-smb --without-omarchy-keybinds --without-udiskie-unlock
