@@ -1,3 +1,4 @@
+{{ if stat "/sys/class/dmi/id/product_name" -}}
 {{ if eq (include "/sys/class/dmi/id/product_name" | trim) .speaker_tuning.product -}}
 #!/bin/bash
 # Run the speaker tuning from Framework's Windows driver (Dolby's correction,
@@ -167,4 +168,5 @@ printf '%s\n' "$release" "$sha" "$name" "$build" >"$state"
 rm -f "$exe"
 
 notify "Speaker tuning updated" "Converter $release, Framework bundle ${url##*/}; it takes effect at the next login."
+{{ end -}}
 {{ end -}}
