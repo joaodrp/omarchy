@@ -13,9 +13,8 @@ shopt -s nullglob
 apps=(photocraft lightcraft)
 # Environment for an app's launcher. LightCraft runs through XWayland, for file
 # drag-and-drop, which Omarchy leaves unscaled, so it renders at half size on
-# HiDPI (https://github.com/storytold/lightcraft/issues/3598); native Wayland
-# scales. Drop it once Wayland drag-and-drop lands and upstream defaults to
-# Wayland (https://github.com/storytold/lightcraft/issues/639).
+# HiDPI (storytold/lightcraft#3598); native Wayland scales.
+# REVERT once storytold/lightcraft#639 is fixed upstream.
 declare -A app_env=([lightcraft]="LIGHTCRAFT_WAYLAND=1")
 root=$HOME/.local/share/artcraft
 arch=$(uname -m)

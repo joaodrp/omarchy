@@ -38,18 +38,35 @@ if [ -z "$upstream" ]; then
     check "CLI integration" "turn on 'Integrate with 1Password CLI'" op account list
     check "SSH agent serving keys" "turn on 'Use the SSH agent'" \
         env SSH_AUTH_SOCK="$HOME/.1password/agent.sock" ssh-add -l
-    check "agent secrets materialized" "refresh-agent-secrets (1Password unlocked)" \
-        test -s "$HOME/.config/agent-secrets.env"
+    agent_secrets_ok() {
+        local env_file="$HOME/.config/agent-secrets.env"
+        [ -s "$env_file" ] || return 1
+        [ -n "$src" ] && [ -r "$src/.chezmoidata/mcp-servers.toml" ] || return 0
+        local key
+        while read -r key; do
+            [ -n "$key" ] || continue
+            grep -q "^${key}=" "$env_file" || return 1
+        done < <(awk '/^env[[:space:]]*=/ {
+            while (match($0, /[A-Z0-9_]+[[:space:]]*=/)) {
+                k = substr($0, RSTART, RLENGTH)
+                sub(/[[:space:]]*=.*/, "", k)
+                print k
+                $0 = substr($0, RSTART + RLENGTH)
+            }
+        }' "$src/.chezmoidata/mcp-servers.toml")
+    }
+    check "agent secrets materialized" "refresh-agent-secrets (1Password unlocked)" agent_secrets_ok
 
     section "Accounts"
     check "gh authenticated" "gh auth login" gh auth status
     if systemctl --user is-enabled --quiet clone-my-repos.timer 2>/dev/null; then
-        check "clone-my-repos last run succeeded" "journalctl --user -u clone-my-repos" \
+        check "clone-my-repos last run succeeded" \
+            "systemctl --user start clone-my-repos.service; journalctl --user -u clone-my-repos" \
             bash -c '[ "$(systemctl --user show -p Result --value clone-my-repos.service)" = success ]'
     fi
     check "cdctl logged in (Control D widget)" "chezmoi apply with 1Password unlocked" \
         cdctl auth status
-    check "things3 logged in (Things widget)" "things3 set-auth" \
+    check "things3 logged in (Things widget)" "chezmoi apply with 1Password unlocked" \
         things3 --no-sync --log-level off today
     check "readwise logged in" "chezmoi apply with 1Password unlocked" \
         readwise reader-list-tags
@@ -58,8 +75,8 @@ if [ -z "$upstream" ]; then
     check "bx has a Brave Answers API key (research)" "chezmoi apply with 1Password unlocked" \
         bx --config "${XDG_CONFIG_HOME:-$HOME/.config}/brave-search/answers.json" config show-key
     check "unifly profile points at the controller" "chezmoi apply with 1Password unlocked" \
-        bash -c 'sed -n "/^\[profiles\.home\]/,/^$/p" "${XDG_CONFIG_HOME:-$HOME/.config}/unifly/config.toml" |
-            grep -q "^controller = \"..*\""'
+        awk '/^\[profiles\.home\]/{s=1;next} /^\[/{s=0} s && /^controller = "..*"/{f=1} END{exit !f}' \
+            "${XDG_CONFIG_HOME:-$HOME/.config}/unifly/config.toml"
     check "unifly API key in the keyring" "chezmoi apply with 1Password unlocked" \
         secret-tool lookup service unifly username home/api-key
     if command -v tailscale >/dev/null; then
@@ -73,7 +90,7 @@ if [ -z "$upstream" ]; then
         bash -c '[ -n "$(omarchy-default-agent)" ]'
     check "superwhisper selected for dictation" "chezmoi apply" \
         bash -c '[ "$(omarchy-default-dictation 2>/dev/null)" = superwhisper ]'
-    check "superwhisper running" "omarchy-install-dictation-superwhisper" \
+    check "superwhisper running" "omarchy install dictation superwhisper --background" \
         systemctl --user is-active --quiet superwhisper
     check "cleanup mode ready (shortcut and bar broom)" "gh auth login, then chezmoi apply" \
         hypr-cleanup-mode config --json
@@ -98,7 +115,7 @@ if [ -z "$upstream" ]; then
             cmd=$(systemctl --user show -p ExecStart --value "$unit" 2>/dev/null)
             case $cmd in
             *--force-device-scale-factor=1*) ok "1Password autostarts at the right scale" ;;
-            */1Password/1password*) opt "1Password autostart ($unit) lost its scale flag" \
+            */1Password/1password*) bad "1Password autostart ($unit) lost its scale flag" \
                 "rename the drop-in in ~/.config/systemd/user/ to match $unit" ;;
             esac
         done
@@ -112,35 +129,48 @@ if [ -z "$upstream" ]; then
     section "Per machine (optional)"
     if [ -n "$(chezmoi execute-template '{{ .controld_resolver_id }}' 2>/dev/null)" ]; then
         ok "ControlD resolver set"
+        if command -v dns-controld >/dev/null; then
+            check "ControlD DNS active" "dns-controld" dns-controld --status
+        fi
     else
         opt "ControlD resolver not set" "add controld_resolver_id to ~/.config/chezmoi/chezmoi.toml, chezmoi apply"
     fi
     if [ -s /etc/fido2/fido2 ]; then
         ok "YubiKey enrolled"
+        yubikey_pam_ok() {
+            local f
+            for f in /etc/pam.d/sudo /etc/pam.d/polkit-1; do
+                [ -f "$f" ] || continue
+                grep -q 'pam_u2f\.so' "$f" || continue
+                grep -E 'pam_u2f\.so' "$f" | grep -q 'userverification=1' || return 1
+            done
+        }
+        check "YubiKey PAM requires user verification" "chezmoi apply" yubikey_pam_ok
     else
         opt "YubiKey not enrolled" "plug it in, omarchy-yubikey-enroll"
-    fi
-    # A clone of omarchy's polkit plugin with pam_u2f support (omacom/omarchy#6515)
-    # shadows the packaged one, so drop it once the package has the fix.
-    if [ -d "$HOME/.config/omarchy/plugins/joaodrp.polkit" ]; then
-        if grep -q pam_u2f /usr/share/omarchy/shell/plugins/polkit/PolkitModel.js 2>/dev/null; then
-            opt "polkit plugin clone no longer needed" \
-                "omarchy plugin enable omarchy.polkit && omarchy plugin remove joaodrp.polkit --yes && omarchy restart shell"
-        else
-            ok "polkit plugin clone (pam_u2f) still needed"
-        fi
     fi
 
 fi
 
-section "Pinned plugins (optional)"
-# Third-party shell plugins are pinned to a commit; flag the ones whose
-# upstream default branch has moved on, so they get reviewed and bumped.
-awk '/^\["\.config\/omarchy\/plugins\// { p = 1; next }
-     /^\[/ { p = 0 }
-     p && match($0, /github\.com\/[^\/]+\/[^\/]+\/archive\/[0-9a-f]{40}\.tar\.gz/) {
-         split(substr($0, RSTART, RLENGTH), u, "/"); print u[2] "/" u[3], substr(u[5], 1, 40)
-     }' "$src/.chezmoiexternal.toml.tmpl" 2>/dev/null |
+section "Pinned repos (optional)"
+# Third-party shell plugins, agent skills, speaker-tuning converter, and ghealth
+# are pinned to a commit; flag the ones whose upstream default branch moved on.
+if [ -n "$src" ]; then
+{
+    awk '/^\["\.config\/omarchy\/plugins\// { p = 1; next }
+         /^\[/ { p = 0 }
+         p && match($0, /github\.com\/[^\/]+\/[^\/]+\/archive\/[0-9a-f]{40}\.tar\.gz/) {
+             split(substr($0, RSTART, RLENGTH), u, "/"); print u[2] "/" u[3], substr(u[5], 1, 40)
+         }' "$src/.chezmoiexternal.toml.tmpl" 2>/dev/null
+    awk -F'"' '/^repo = / { r = $2 }
+         /^commit = "[0-9a-f]{40}"/ && r != "" { print r, $2; r = "" }' \
+        "$src/.chezmoidata/agent-skills.toml" 2>/dev/null
+    awk -F'"' '/^converter = / { r = $2 }
+         /^converter_commit = "[0-9a-f]{40}"/ && r != "" { print r, $2; r = "" }' \
+        "$src/.chezmoidata/speaker-tuning.toml" 2>/dev/null
+    awk -F= '/^COMMIT=[0-9a-f]{40}$/ { print "Google-Health-API/google-health-cli", $2 }' \
+        "$src/run_onchange_install-ghealth.sh" 2>/dev/null
+} | sort -u |
     while read -r repo sha; do
         if ! cmp=$(timeout 20 gh api "repos/$repo/compare/$sha...HEAD" \
             --jq '"\(.status) \(.ahead_by)"' 2>/dev/null); then
@@ -157,12 +187,23 @@ awk '/^\["\.config\/omarchy\/plugins\// { p = 1; next }
             "check https://github.com/$repo for a rewritten branch before bumping" ;;
         esac
     done
+fi
 
 section "Pinned tools (optional)"
-# Privileged third-party CLIs are pinned to an exact version in mise; flag
-# the ones with a newer release, so they get reviewed and bumped.
-awk -F'"' '/^"(cargo|npm|pipx):[^"]+" = "[0-9][^"]*"$/ { print $2, $4 }' \
-    "$src/dot_config/mise/config.toml" 2>/dev/null |
+# Privileged third-party CLIs are pinned to an exact version in mise (either
+# flat strings or inline tables); flag the ones with a newer release.
+if [ -n "$src" ]; then
+awk '/^"(cargo|npm|pipx):[^"]+" = / {
+         split($0, a, "\"")
+         tool = a[2]
+         if (match($0, /= "[0-9][^"]*"$/)) {
+             ver = substr($0, RSTART + 3, RLENGTH - 4)
+             print tool, ver
+         } else if (match($0, /version = "[0-9][^"]*"/)) {
+             ver = substr($0, RSTART + 11, RLENGTH - 12)
+             print tool, ver
+         }
+     }' "$src/dot_config/mise/config.toml" 2>/dev/null |
     while read -r tool pin; do
         if ! latest=$(timeout 20 mise latest "$tool" 2>/dev/null) || [ -z "$latest" ]; then
             unk "$tool: could not check the latest release" "check the network"
@@ -175,24 +216,40 @@ awk -F'"' '/^"(cargo|npm|pipx):[^"]+" = "[0-9][^"]*"$/ { print $2, $4 }' \
                 "review the release for security and compatibility, then bump the pin in dot_config/mise/config.toml"
         fi
     done
+fi
 
 section "Tracked upstream issues (optional)"
+# A clone of omarchy's polkit plugin with pam_u2f support (omacom/omarchy#6515)
+# shadows the packaged one, so drop it once the package has the fix.
+if [ -d "$HOME/.config/omarchy/plugins/joaodrp.polkit" ]; then
+    if grep -q pam_u2f /usr/share/omarchy/shell/plugins/polkit/PolkitModel.js 2>/dev/null; then
+        opt "polkit plugin clone no longer needed" \
+            "omarchy plugin enable omarchy.polkit && omarchy plugin remove joaodrp.polkit --yes && omarchy restart shell"
+    else
+        ok "polkit plugin clone (pam_u2f) still needed"
+    fi
+fi
 # Workarounds carry a "REVERT once <owner>/<repo>#<n>" marker. Report each
-# issue's state; for Omarchy's own, also whether the merged fix is in the
+# issue or PR state; for Omarchy's own, also whether the merged fix is in the
 # installed release, which is when the workaround can go.
 omarchy_tag="v$(pacman -Q omarchy 2>/dev/null | awk '{ sub(/-[0-9]+$/, "", $2); print $2 }')"
+if [ -n "$src" ]; then
 git -C "$src" grep -hoE 'REVERT once [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+' 2>/dev/null |
     awk '{ print $3 }' | sort -u |
     while read -r ref; do
         repo=${ref%#*} num=${ref#*#}
         files=$(git -C "$src" grep -l "REVERT once $ref" | paste -sd ' ')
-        if ! info=$(timeout 20 gh issue view "$num" -R "$repo" \
+        if info=$(timeout 20 gh issue view "$num" -R "$repo" \
             --json state,closedByPullRequestsReferences \
             --jq '"\(.state) \([.closedByPullRequestsReferences[].number] | join(","))"' 2>/dev/null); then
+            read -r state prs <<<"$info"
+        elif pr_state=$(timeout 20 gh pr view "$num" -R "$repo" --json state --jq .state 2>/dev/null); then
+            state=$pr_state
+            prs=$num
+        else
             unk "$ref: could not check" "gh auth status; check the network"
             continue
         fi
-        read -r state prs <<<"$info"
         if [ "$state" = OPEN ]; then
             ok "$ref still open${prs:+ (fix in review: #$prs)}; keep the workaround"
             continue
@@ -231,6 +288,7 @@ git -C "$src" grep -hoE 'REVERT once [A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+#[0-9]+' 2>/
         *) opt "$ref is closed" "check that the fix reached you, then revert the workaround in: $files" ;;
         esac
     done
+fi
 
 [ -z "$upstream" ] || exit 0
 echo

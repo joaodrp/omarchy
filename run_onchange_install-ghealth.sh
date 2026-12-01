@@ -5,8 +5,7 @@
 # `ghealth`, so `go install <repo>@<rev>` cannot resolve it and no mise backend
 # applies; upstream publishes no tag or release either.
 #
-# TODO: drop this for a mise `go:` entry once the module path is fixed upstream:
-# https://github.com/Google-Health-API/google-health-cli/pull/16
+# REVERT once Google-Health-API/google-health-cli#16 is fixed upstream.
 set -eo pipefail
 
 COMMIT=9cf02743d9ca051500b7c1c181eb88a9ae8988a5
