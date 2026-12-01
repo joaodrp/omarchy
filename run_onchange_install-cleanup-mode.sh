@@ -21,9 +21,12 @@ if [[ $(pacman -Q hypr-cleanup-mode 2>/dev/null) != "hypr-cleanup-mode $VERSION-
   sudo pacman -U --noconfirm "$dl/hypr-cleanup-mode.pkg.tar.zst"
 fi
 
-# The plugin follows its main branch, as `omarchy plugin update` does.
+# The plugin follows its main branch, as `omarchy plugin update` does. Skip a
+# symlinked dev checkout so apply does not mutate it.
 dir="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/plugins/$PLUGIN_ID"
-if [[ -d $dir/.git ]]; then
+if [[ -L $dir ]]; then
+  exit 0
+elif [[ -d $dir/.git ]]; then
   git -C "$dir" remote set-url origin "$PLUGIN_URL"
   omarchy plugin update "$PLUGIN_ID" --yes
 else

@@ -3,18 +3,24 @@
 # Shows: model [agent] [style] | task | directory (branch) | context usage
 
 input=$(cat)
-IFS=$'\t' read -r model dir session used output_style agent_name <<< "$(echo "$input" | jq -r '[
-  .model.display_name,
-  .workspace.current_dir,
-  .session_id,
+mapfile -t fields < <(jq -r '
+  (.model.display_name // ""),
+  (.workspace.current_dir // ""),
+  (.session_id // ""),
   (.context_window.used_percentage // 0 | floor | tostring),
   (.output_style.name // ""),
   (.agent.name // "")
-] | join("\t")')"
+' <<<"$input" 2>/dev/null || true)
+model=${fields[0]:-}
+dir=${fields[1]:-}
+session=${fields[2]:-}
+used=${fields[3]:-0}
+output_style=${fields[4]:-}
+agent_name=${fields[5]:-}
 
 # Context window display
 ctx=""
-if [ "$used" -gt 0 ]; then
+if [[ "$used" =~ ^[0-9]+$ ]] && [ "$used" -gt 0 ]; then
     filled=$((used / 10))
     bar=""
     for ((i=0; i<filled; i++)); do bar+="█"; done
@@ -59,7 +65,7 @@ fi
 # Directory path (last 2 segments)
 fulldir="$dir"
 if [[ "$dir" == "$HOME"/* ]]; then
-    fulldir="~${dir#$HOME}"
+    fulldir="~${dir#"$HOME"}"
 fi
 dirparts=$(echo "$fulldir" | awk -F'/' '{
     n=NF

@@ -25,6 +25,9 @@ if [ "$(readlink "$dist")" != /opt/dropbox ]; then
         done
         rm -rf "$dist"
     fi
+    if [ -L "$dist" ] && [ ! -e "$dist" ]; then
+        rm -f "$dist"
+    fi
     [ -e "$dist" ] || ln -s /opt/dropbox "$dist"
 fi
 

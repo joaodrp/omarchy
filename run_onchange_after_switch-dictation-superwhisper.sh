@@ -4,9 +4,9 @@
 # holds). Then pin its Offline Lite mode: local, multilingual (English and
 # Portuguese included), and much lighter than Offline mode, reportedly at a
 # small accuracy cost.
-set -e
+set -euo pipefail
 
-omarchy-install-dictation-superwhisper --background
+omarchy install dictation superwhisper --background
 # Selecting a mode doesn't download its models, and Superwhisper runs one
 # model operation at a time, returning before it ends. Right after a select it
 # re-checks each model, so wait out work in progress and start a download only
@@ -17,7 +17,10 @@ model_state() {
 }
 for model in transcription vocabulary voice-detection; do
   for ((waited = 0; ; waited += 2)); do
-    state=$(model_state "$model")
+    if ! state=$(model_state "$model"); then
+      echo "Superwhisper CLI failed while checking $model" >&2
+      exit 1
+    fi
     case $state in
       installed) break ;;
       checking | downloading | queued) ;;

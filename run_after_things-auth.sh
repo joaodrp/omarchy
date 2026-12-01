@@ -14,9 +14,11 @@ if email=$(op read "$item/username" 2>/dev/null) &&
     (
         umask 077
         mkdir -p "$dir" && chmod 700 "$dir" &&
-            EMAIL=$email PASSWORD=$password \
-                jq -n '{email: env.EMAIL, password: env.PASSWORD}' >"$dir/auth.json.tmp" &&
-            mv "$dir/auth.json.tmp" "$dir/auth.json"
+            tmp=$(mktemp "$dir/.auth.XXXXXX") &&
+            { EMAIL=$email PASSWORD=$password \
+                jq -n '{email: env.EMAIL, password: env.PASSWORD}' >"$tmp" &&
+                mv -f "$tmp" "$dir/auth.json" ||
+                { rm -f "$tmp"; false; }; }
     ) || echo "things3: could not write $dir/auth.json" >&2
 else
     echo "things3: not logged in (1Password locked?); retrying next apply" >&2

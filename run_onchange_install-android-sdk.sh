@@ -26,6 +26,7 @@ if [ ! -x "$CMDLINE/bin/sdkmanager" ]; then
     curl -fsSL -o "$tmp/$ZIP" "https://dl.google.com/android/repository/$ZIP"
     echo "$SHA256  $tmp/$ZIP" | sha256sum -c --quiet
     bsdtar -xf "$tmp/$ZIP" -C "$tmp"
+    rm -rf "$CMDLINE"
     mkdir -p "$CMDLINE"
     mv "$tmp"/cmdline-tools/* "$CMDLINE/"
 fi
