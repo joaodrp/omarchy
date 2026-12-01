@@ -13,7 +13,7 @@ go = "latest"
 java = "lts"
 node = "lts"
 # Pinned (holds API keys); under mise's download threshold, verified as Brave's own with provenance.
-"npm:@brave/brave-search-cli" = { version = "1.7.0", allow_low_downloads = true }
+"npm:@brave/brave-search-cli" = { version = "1.8.0", allow_low_downloads = true }
 # Pinned: holds Todoist credentials and writes agent skills; bump after reviewing the release.
 "npm:@doist/todoist-cli" = "5.12.2"
 # Pinned (holds API token); under mise's download threshold, verified as Readwise's own with provenance.
