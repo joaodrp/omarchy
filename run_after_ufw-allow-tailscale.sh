@@ -1,5 +1,8 @@
 #!/bin/bash
-# Allow only Mosh (UDP 60000:61000) and wayvnc (TCP 5900) inbound on tailscale0.
+# Allow Mosh (UDP 60000:61000) and wayvnc (TCP 5900) inbound on tailscale0.
+# These limit nothing while tailscaled manages netfilter (its default): its
+# ts-input chain runs before ufw and accepts all of tailscale0, so tailnet ACLs
+# are what restrict peers. The rules keep both reachable if it stops doing so.
 # Reconciled on every apply: ufw can be inactive at first apply, and enabling it
 # later changes no script's hash.
 set -euo pipefail
