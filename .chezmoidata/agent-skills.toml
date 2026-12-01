@@ -6,7 +6,7 @@
 [agent_skills.writing-clearly-and-concisely]
 repo = "obra/the-elements-of-style"
 path = "skills/writing-clearly-and-concisely"
-commit = "6099c505c2a8eb066f3777f83a97d9d828f7954c"
+commit = "05fc4f0d2b97b7c042dd9949ad658568e4a1324e"
 
 [agent_skills.readwise-cli]
 repo = "readwiseio/readwise-skills"
