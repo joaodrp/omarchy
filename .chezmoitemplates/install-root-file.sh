@@ -3,7 +3,7 @@
 # ownership, mode, or file type differs, then run COMMAND, if given, on a real
 # change. Reads a world-readable file without sudo.
 install_root_file() {
-    local path=$1 mode=$2 content=$3 current meta stage
+    local path=$1 mode=$2 content=$3 current meta stage dir
     shift 3
     if [ -f "$path" ] && [ ! -L "$path" ]; then
         meta=$(stat -c '%u:%g:%a' "$path" 2>/dev/null) || meta=
@@ -16,7 +16,9 @@ install_root_file() {
             return 0
         fi
     fi
-    sudo install -d -o root -g root -m 755 "$(dirname "$path")"
+    # Create only: install -d would reset an existing directory's mode.
+    dir=$(dirname "$path")
+    [ -d "$dir" ] || sudo install -d -o root -g root -m 755 "$dir" || return 1
     stage=$(sudo mktemp "$path.new.XXXXXX")
     if ! printf '%s\n' "$content" | sudo tee "$stage" >/dev/null ||
         ! sudo chown root:root "$stage" ||
