@@ -1,13 +1,33 @@
 #!/bin/bash
-# Trust the Tailscale interface in ufw. Tailnet peers reach Mosh's UDP and
-# wayvnc on 5900; both bind to the tailnet address only, and access is gated by
-# tailnet ACLs rather than by port. Reconciled on every apply: ufw can be
-# inactive at first apply, and enabling it later changes no script's hash.
-set -e
+# Allow only Mosh (UDP 60000:61000) and wayvnc (TCP 5900) inbound on tailscale0.
+# Reconciled on every apply: ufw can be inactive at first apply, and enabling it
+# later changes no script's hash.
+set -euo pipefail
 
 systemctl is-active --quiet ufw || exit 0
 
-# ufw's rule files are world-readable, so a converged apply needs no sudo.
-if ! grep -q 'in_tailscale0$' /etc/ufw/user.rules /etc/ufw/user6.rules 2>/dev/null; then
-    sudo ufw allow in on tailscale0
+rules_files=()
+for f in /etc/ufw/user.rules /etc/ufw/user6.rules; do
+    [ -r "$f" ] && rules_files+=("$f")
+done
+[ ${#rules_files[@]} -gt 0 ] || exit 0
+
+has_rule() {
+    local pattern="^### tuple ### allow $1 $2 .* in_tailscale0( |$)"
+    local f
+    for f in "${rules_files[@]}"; do
+        grep -qE "$pattern" "$f" || return 1
+    done
+}
+
+# Add explicit port rules before removing any legacy blanket tailscale0 rule.
+if ! has_rule udp 60000:61000; then
+    sudo ufw allow in on tailscale0 to any port 60000:61000 proto udp comment 'mosh'
+fi
+if ! has_rule tcp 5900; then
+    sudo ufw allow in on tailscale0 to any port 5900 proto tcp comment 'wayvnc'
+fi
+
+if grep -qE '^### tuple ### allow any any .* in_tailscale0( |$)' "${rules_files[@]}"; then
+    sudo ufw delete allow in on tailscale0
 fi
