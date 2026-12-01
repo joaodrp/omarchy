@@ -18,7 +18,7 @@ set -euo pipefail
 
 {{ template "install-root-file.sh" }}
 
-RESOLVER_ID="{{ if hasKey . "controld_resolver_id" }}{{ .controld_resolver_id }}{{ end }}"
+RESOLVER_ID={{ if hasKey . "controld_resolver_id" }}{{ .controld_resolver_id | squote }}{{ else }}''{{ end }}
 [[ -z "$RESOLVER_ID" ]] && exit 0
 
 DOT_HOST="$RESOLVER_ID.dns.controld.com"
@@ -46,8 +46,11 @@ install_root_file "$target" 644 "$DROPIN_CONTENT"
 
 if [[ -f $PAUSED ]]; then
     echo "ControlD is paused; endpoint updated but not applied. Restore with: dns-controld"
+elif [ -x "$HOME/.local/bin/dns-controld" ]; then
+    "$HOME/.local/bin/dns-controld"
 elif command -v dns-controld >/dev/null 2>&1; then
     dns-controld
 else
-    echo "dns-controld not on PATH yet; re-run chezmoi apply to finish." >&2
+    echo "dns-controld not installed yet; re-run chezmoi apply to finish." >&2
+    exit 1
 fi

@@ -24,7 +24,8 @@ everything that chezmoi cannot vendor; loop until it exits 0.
 6. **Default agent popup:** pick the agent and log in to it. The choice itself
    is vendored (`~/.config/omarchy/defaults/agent`), so on a rebuild the popup
    only appears if it fires before the first apply.
-7. **1Password app:** sign in, then Settings > Developer:
+7. **1Password app:** install it (`omarchy install service 1password`), sign in,
+   then Settings > Developer:
    - *Integrate with 1Password CLI*
    - *Use the SSH agent* (keys must be in a vault the agent may use)
 
@@ -66,9 +67,17 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    - ControlD resolver ID: blank leaves DNS to Omarchy; add it later and re-apply
    - Thunderbolt dock at LUKS: `auto`
 
-   An agent has no TTY, so it asks the human and passes the answers. The flags
-   match on the full prompt text from `.chezmoi.toml.tmpl`, not the data key:
-   `--promptString "Personal email=..." --promptString "<Home Assistant prompt>=..." --promptString "<ControlD prompt>=..." --promptChoice "<Thunderbolt prompt>=auto"`.
+   An agent has no TTY, so it asks the human and passes `--no-tty` with the
+   exact prompt strings from `.chezmoi.toml.tmpl`:
+
+   ```bash
+   chezmoi init --no-tty --source ~/Developer/github.com/joaodrp/omarchy \
+     --promptString "Personal email=..." \
+     --promptString "Home Assistant URL for its webapp (blank to skip)=..." \
+     --promptString "ControlD resolver ID for this machine (endpoint's Show Resolvers screen; blank to leave DNS alone)=..." \
+     --promptChoice "Authorize the Thunderbolt dock at the LUKS prompt (auto: only when the dock's keyboard needs it)=auto" \
+     joaodrp/omarchy
+   ```
 
 10. **Apply:** `chezmoi apply --keep-going`, so one failing installer is
     reported instead of aborting the rest; re-run until clean. Long on a first
