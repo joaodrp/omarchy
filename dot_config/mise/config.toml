@@ -23,7 +23,7 @@ node = "lts"
 "npm:defuddle-cli" = "latest"
 "npm:pnpm" = "latest"
 # Pinned: third-party and privileged; bump after reviewing the release.
-"pipx:hypruse" = "0.15.2"
+"pipx:hypruse" = "0.16.1"
 ruby = "latest"
 zig = "latest"
 zls = "latest"
