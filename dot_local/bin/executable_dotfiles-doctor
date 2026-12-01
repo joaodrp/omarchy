@@ -192,8 +192,10 @@ fi
 
 section "Pinned tools (optional)"
 # Privileged third-party CLIs are pinned to an exact version in mise (either
-# flat strings or inline tables); flag the ones with a newer release.
+# flat strings or inline tables), and MCP servers in mcp-servers.toml; flag the
+# ones with a newer release.
 if [ -n "$src" ]; then
+{
 awk '/^"(cargo|npm|pipx):[^"]+" = / {
          split($0, a, "\"")
          tool = a[2]
@@ -205,7 +207,11 @@ awk '/^"(cargo|npm|pipx):[^"]+" = / {
              print tool, ver
          }
      }' "$src/dot_config/mise/config.toml" 2>/dev/null |
-    while read -r tool pin; do
+    sed 's|$| dot_config/mise/config.toml|'
+sed -nE 's|^package = "(.+)@([0-9][^"@]*)"$|npm:\1 \2 .chezmoidata/mcp-servers.toml|p' \
+    "$src/.chezmoidata/mcp-servers.toml" 2>/dev/null
+} |
+    while read -r tool pin file; do
         if ! latest=$(timeout 20 mise latest "$tool" 2>/dev/null) || [ -z "$latest" ]; then
             unk "$tool: could not check the latest release" "check the network"
             continue
@@ -214,7 +220,7 @@ awk '/^"(cargo|npm|pipx):[^"]+" = / {
             ok "$tool pinned at its latest release ($pin)"
         else
             opt "$tool: $latest released, pinned at $pin" \
-                "review the release for security and compatibility, then bump the pin in dot_config/mise/config.toml"
+                "review the release for security and compatibility, then bump the pin in $file"
         fi
     done
 fi
