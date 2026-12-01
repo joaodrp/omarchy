@@ -8,7 +8,35 @@
 # is most of what makes a scaled 1440p output tolerable over the tailnet.
 # The frame cap matches the output rather than wayvnc's default 30; drop it
 # back if a link ever turns out to be bandwidth-bound rather than CPU-bound.
-set -e
+set -euo pipefail
+
+conf_dir="${XDG_CONFIG_HOME:-$HOME/.config}/wayvnc"
+conf="$conf_dir/config"
+mkdir -p "$conf_dir"
+chmod 700 "$conf_dir"
+
+# Generate per-machine TLS and RSA-AES keys once; config enables auth + PAM.
+if [ ! -s "$conf_dir/tls_key.pem" ] || [ ! -s "$conf_dir/tls_cert.pem" ]; then
+    (
+        umask 077
+        tmp_key=$(mktemp "$conf_dir/.tls_key.XXXXXX")
+        tmp_cert=$(mktemp "$conf_dir/.tls_cert.XXXXXX")
+        trap 'rm -f "$tmp_key" "$tmp_cert"' EXIT
+        openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
+            -keyout "$tmp_key" -out "$tmp_cert" -subj "/CN=wayvnc" 2>/dev/null
+        mv -f "$tmp_key" "$conf_dir/tls_key.pem"
+        mv -f "$tmp_cert" "$conf_dir/tls_cert.pem"
+    )
+fi
+if [ ! -s "$conf_dir/rsa_key.pem" ]; then
+    (
+        umask 077
+        tmp_rsa=$(mktemp "$conf_dir/.rsa_key.XXXXXX")
+        trap 'rm -f "$tmp_rsa"' EXIT
+        openssl genrsa -traditional -out "$tmp_rsa" 2048 2>/dev/null
+        mv -f "$tmp_rsa" "$conf_dir/rsa_key.pem"
+    )
+fi
 
 timeout=300
 elapsed=0
@@ -21,4 +49,4 @@ while ! ip=$(tailscale ip -4 2>/dev/null) || [ -z "$ip" ]; do
     fi
 done
 
-exec wayvnc --gpu --max-fps=60 "$ip" 5900
+exec wayvnc -C "$conf" --gpu --max-fps=60 "$ip" 5900
