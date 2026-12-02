@@ -163,7 +163,9 @@ fail() {
     notify "Speaker tuning not updated" "$1; the current tuning stays."
     exit 0
 }
-ATMOS_DRIVER_CACHE=$cache/driver-cache python3 "$converter/dolby_to_pipewire.py" "$exe" \
+# No bytecode: the converter dir is an exact external, so caches would be
+# stray files.
+PYTHONDONTWRITEBYTECODE=1 ATMOS_DRIVER_CACHE=$cache/driver-cache python3 "$converter/dolby_to_pipewire.py" "$exe" \
     --variant balanced --target-sink "$sink" --output-dir "$build" --speaker-port-hook off --no-activate --no-color \
     >"$build/build.log" 2>&1 || fail "The converter failed (see $state_dir/last-build.log)"
 
