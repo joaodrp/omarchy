@@ -81,14 +81,6 @@
     exact = true
     stripComponents = 1
 
-{{/* The calendar bar widget, Omarchy's clock with Google Calendar events
-     (through gws), pinned to its v1.3.0 release commit. */ -}}
-[".config/omarchy/plugins/crmne.omacal"]
-    type = "archive"
-    url = "https://github.com/crmne/omarchy-calendar/archive/20bf66d4c4d462a6690feff164a4ca62fe11c62f.tar.gz"
-    exact = true
-    stripComponents = 1
-
 {{/* The pinned speaker-tuning converter, only on the laptop it converts for. */ -}}
 {{ if stat "/sys/class/dmi/id/product_name" -}}
 {{ if eq (include "/sys/class/dmi/id/product_name" | trim) .speaker_tuning.product -}}

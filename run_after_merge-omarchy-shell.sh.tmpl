@@ -8,10 +8,10 @@
 # after the tray. Both hints are not written. A managed "hidden" list (the
 # tray's) is added to the user's own rather than replacing it.
 #
-# $layout then fixes the order of the widgets it lists, on every apply: each
-# goes to its listed section and slot, keeping its own settings. A listed
-# widget this machine lacks is skipped; an unlisted one stays where it is,
-# after the listed ones in its section.
+# The order is then fixed on every apply: Omarchy's widgets as in its packaged
+# default bar, with the plugins in $ours after the tray (or appended to their
+# section). Each widget keeps its own settings. A listed widget this machine
+# lacks is skipped; an unlisted one stays after the listed ones in its section.
 #
 # Control D's commands are the vendored `dns-controld`; that widget does
 # nothing without them, so cloning the plugin alone only does half the job.
@@ -58,13 +58,6 @@ entries='[
     "id": "reysu.things"
   },
   {
-    "id": "crmne.omacal",
-    "replaces": "omarchy.clock",
-    "section": "center",
-    "googleEnabled": true,
-    "heyEnabled": false
-  },
-  {
     "id": "io.github.alvmarrod.stocks",
     "section": "tray"
   }
@@ -88,20 +81,14 @@ if ! compgen -G '/sys/class/backlight/*' >/dev/null &&
     entries=$(jq -c 'map(select(.id != "io.github.joaodrp.auto-brightness"))' <<<"$entries")
 fi
 
-layout='{
-  "left": ["omarchy.menu", "omarchy.workspaces"],
-  "centerBegin": ["omarchy.indicators"],
-  "center": ["crmne.omacal", "reysu.things", "omarchy.elsewhen", "omarchy.weather"],
-  "centerEnd": ["omarchy.system-update"],
+ours='{
+  "center": ["reysu.things"],
   "right": [
-    "omarchy.tray",
-    "robzolkos.github", "hass", "omarchy.agents",
-    "superwhisper.panel", "omarchy.keyboard-layout",
+    "robzolkos.github", "hass", "superwhisper.panel",
     "io.github.joaodrp.green-room", "io.github.joaodrp.portrait-camera",
     "io.github.joaodrp.insta360-link",
     "omarchy.dropbox", "omarchy.tailscale", "io.github.joaodrp.controld",
-    "omarchy.bluetooth", "omarchy.network", "omarchy.audio",
-    "io.github.joaodrp.auto-brightness", "omarchy.monitor", "omarchy.power"
+    "io.github.joaodrp.auto-brightness"
   ],
   "tray": ["io.github.joaodrp.cleanup-mode", "harshith.system-monitor", "io.github.alvmarrod.stocks"]
 }'
@@ -109,7 +96,7 @@ layout='{
 defaults="${OMARCHY_PATH:-/usr/share/omarchy}/config/omarchy/shell.json"
 [ -r "$defaults" ] || exit 0
 
-merge_file "$config" '{}' jq --argjson entries "$entries" --argjson layout "$layout" \
+merge_file "$config" '{}' jq --argjson entries "$entries" --argjson ours "$ours" \
     --slurpfile defaults "$defaults" '
   def wid: if type == "object" then .id else . end;
   def placed($id): any(.bar.layout[][]; wid == $id);
@@ -117,6 +104,13 @@ merge_file "$config" '{}' jq --argjson entries "$entries" --argjson layout "$lay
   # that is not a list shows as empty; make both explicit before editing.
   (if (.bar.layout | type) == "object" then . else .bar.layout = $defaults[0].bar.layout end)
   | .bar.layout |= map_values(if type == "array" then . else [] end)
+  # A bar from before Omarchy 4.6, marked by the Omacal clock, moves once to the
+  # 4.6 defaults: Omacal goes and the default widgets it lacks are added.
+  | (if placed("crmne.omacal") then
+       .bar.layout |= map_values(map(select(wid != "crmne.omacal")))
+       | reduce ($defaults[0].bar.layout | to_entries[] | .key as $k | .value[] | {k: $k, w: .}) as $d (.;
+           if placed($d.w | wid) then . else .bar.layout[$d.k] += [$d.w] end)
+     else . end)
   | reduce $entries[] as $e (.;
       ($e.id) as $id
       | ($e | del(.section, .replaces)) as $entry
@@ -136,6 +130,11 @@ merge_file "$config" '{}' jq --argjson entries "$entries" --argjson layout "$lay
                  end)
         end
     )
+  | ($defaults[0].bar.layout | map_values(map(wid))
+     | .center += $ours.center
+     | .right |= (index("omarchy.tray") as $i
+                  | if $i == null then $ours.right + . else .[0:$i+1] + $ours.right + .[$i+1:] end)
+     | .tray = ((.tray // []) + $ours.tray)) as $layout
   | ([$layout[][]]) as $listed
   | .bar.layout as $cur
   | [$cur[][]] as $all
