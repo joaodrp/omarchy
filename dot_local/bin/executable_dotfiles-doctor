@@ -151,6 +151,20 @@ if [ -z "$upstream" ]; then
         opt "YubiKey not enrolled" "plug it in, omarchy-yubikey-enroll"
     fi
 
+    # Omarchy adds a new base package to fresh installs only. Skipped on purpose:
+    # Chrome (Brave is the browser) and the Chinese-only input table and font.
+    base="${OMARCHY_PATH:-/usr/share/omarchy}/install/omarchy-base.packages"
+    if [ -r "$base" ]; then
+        mapfile -t pkgs < <(awk '{ sub(/#.*/, "") } NF { print $1 }' "$base" |
+            grep -vx -e google-chrome -e fcitx5-table-extra -e maplemono-nf-cn-basic)
+        missing=$(pacman -T "${pkgs[@]}" | xargs)
+        if [ -z "$missing" ]; then
+            ok "Omarchy base packages installed"
+        else
+            opt "Omarchy base packages missing: $missing" "omarchy pkg add <name>, or add it to the skips here"
+        fi
+    fi
+
 fi
 
 section "Pinned repos (optional)"
