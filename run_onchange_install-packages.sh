@@ -9,7 +9,6 @@ repo=(
     calibre               # e-book manager, GUI and CLI tools
     caligula              # TUI disk-image writer that verifies the write
     clang                 # also clang-format and clang-tidy for C and C++
-    cmake                 # C and C++ builds
     dcraw                 # camera RAW decoder for image previews
     dmidecode             # hardware inventory from the DMI/SMBIOS tables
     git-delta             # syntax-highlighting pager for lazygit and git diff
