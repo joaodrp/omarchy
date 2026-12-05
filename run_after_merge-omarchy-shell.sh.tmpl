@@ -23,12 +23,12 @@ config="$HOME/.config/omarchy/shell.json"
 [ -f "$config" ] || exit 0
 command -v jq >/dev/null 2>&1 || exit 0
 
-# Electron and Chromium tray icons only answer a right-click; Brave and LM
-# Studio share the generic Chromium id.
+# Electron and Chromium tray icons only answer a right-click; Brave shares the
+# generic Chromium id.
 entries='[
   {
     "id": "omarchy.tray",
-    "hidden": ["chrome_status_icon_1", "Claude_status_icon_1", "1Password_status_icon_1"]
+    "hidden": ["1Password_status_icon_1", "Claude_status_icon_1", "chrome_status_icon_1"]
   },
   {
     "id": "io.github.joaodrp.controld",
@@ -104,6 +104,7 @@ merge_file "$config" '{}' jq --argjson entries "$entries" --argjson ours "$ours"
   # that is not a list shows as empty; make both explicit before editing.
   (if (.bar.layout | type) == "object" then . else .bar.layout = $defaults[0].bar.layout end)
   | .bar.layout |= map_values(if type == "array" then . else [] end)
+  | .bar.layout.right //= []
   # A bar from before Omarchy 4.6, marked by the Omacal clock, moves once to the
   # 4.6 defaults: Omacal goes and the default widgets it lacks are added.
   | (if placed("crmne.omacal") then
