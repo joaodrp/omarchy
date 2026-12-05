@@ -13,33 +13,46 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 portals="$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"
 shell_json="$HOME/.config/omarchy/shell.json"
 
+chooser='^org\.freedesktop\.impl\.portal\.FileChooser='
+had_chooser=false
+if grep -qs "${chooser}.*strata" "$portals"; then
+    had_chooser=true
+fi
+# Read the list itself: xdg-mime query skips a handler whose launcher is gone.
+had_folders=false
+if grep -qs '^inode/directory=io\.github\.lgse\.Strata\.desktop' "${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list"; then
+    had_folders=true
+fi
+
 # Omarchy keeps Nautilus, and skips Folio, while another package needs Nautilus.
-if [ -x "$bin" ] && ! omarchy-pkg-present folio; then
+if { [ -x "$bin" ] || $had_chooser || $had_folders; } && ! omarchy-pkg-present folio; then
     echo "retire-strata: Folio is not installed; keeping Strata for now." >&2
     exit 1
 fi
 
 # Strata's own uninstallers restore the configs it changed, so they run first.
+# 4.6 replaces udiskie, so its unlock uninstaller may fail; the config then goes.
 if [ -x "$bin" ]; then
     if grep -qs '^# Managed by Strata' "$HOME/.config/udiskie/config.yml"; then
-        "$bin" --uninstall-udiskie-unlock
+        "$bin" --uninstall-udiskie-unlock || true
     fi
     if [ -e "$data/xdg-desktop-portal/portals/strata.portal" ]; then
         "$bin" --uninstall-portal
     fi
 fi
-
-# Same choice as Omarchy's migration: Folio, then GTK where Folio has no chooser.
-# A Strata entry the uninstaller left behind is replaced too.
-if [ -f "$portals" ] && grep -qx '\[preferred\]' "$portals"; then
-    sed --follow-symlinks -i '/^org\.freedesktop\.impl\.portal\.FileChooser=.*strata/d' "$portals"
-    if ! grep -q '^org\.freedesktop\.impl\.portal\.FileChooser=' "$portals"; then
-        sed --follow-symlinks -i '/^\[preferred\]$/a org.freedesktop.impl.portal.FileChooser=folio;gtk' "$portals"
-        systemctl --user try-restart xdg-desktop-portal.service || true
-    fi
+if grep -qs '^# Managed by Strata' "$HOME/.config/udiskie/config.yml"; then
+    rm -f "$HOME/.config/udiskie/config.yml"
 fi
 
-if [ "$(xdg-mime query default inode/directory)" = io.github.lgse.Strata.desktop ]; then
+# Strata held the file chooser: whatever the uninstaller left there becomes
+# Omarchy's choice, Folio and then GTK where Folio has no chooser.
+if $had_chooser; then
+    sed --follow-symlinks -i "/${chooser}/d" "$portals"
+    sed --follow-symlinks -i '/^\[preferred\]$/a org.freedesktop.impl.portal.FileChooser=folio;gtk' "$portals"
+    systemctl --user try-restart xdg-desktop-portal.service || true
+fi
+
+if $had_folders; then
     xdg-mime default folio.desktop inode/directory
 fi
 
@@ -52,5 +65,7 @@ fi
 rm -f "$bin" \
     "$data/applications/io.github.lgse.Strata.desktop" \
     "$data/icons/hicolor/scalable/apps/io.github.lgse.Strata.svg" \
-    "$data/dbus-1/services/io.github.lgse.Strata.FileManager1.service"
+    "$data/dbus-1/services/io.github.lgse.Strata.FileManager1.service" \
+    "$data/dbus-1/services/org.freedesktop.impl.portal.desktop.strata.service" \
+    "$data/xdg-desktop-portal/portals/strata.portal"
 rm -rf "$HOME/.config/strata"
