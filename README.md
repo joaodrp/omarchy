@@ -43,7 +43,7 @@ Notable files:
 
 | Path | Purpose |
 | --- | --- |
-| `dot_config/hypr/modify_bindings.lua.tmpl` | Fenced block of personal bindings inside Omarchy's `bindings.lua`: mail/calendar keys to the Google webapps, Strata as the file manager, a PiP placement fix, Shift+Mute output switch. |
+| `dot_config/hypr/modify_bindings.lua.tmpl` | Fenced block of personal bindings inside Omarchy's `bindings.lua`: mail/calendar keys to the Google webapps, a PiP placement fix, Shift+Mute output switch. |
 | `dot_config/hypr/modify_input.lua.tmpl` | Fenced block inside Omarchy's `input.lua`: slower touchpad scrolling in Chromium-based browsers and their webapps. |
 | `dot_config/systemd/user/wayvnc-tailnet.service` | Supervised wayvnc on the Tailscale address with PAM authentication and TLS/RSA-AES encryption, started with the graphical session. |
 | `dot_local/bin/executable_clone-my-repos` | Clones every non-archived source repo of the account and its orgs under `~/Developer`, and fast-forwards default branches that aren't checked out. Run daily by `clone-my-repos.timer`. |
@@ -61,7 +61,7 @@ Notable files:
 | Area | Details |
 | --- | --- |
 | Hyprland | Personal bindings block; PiP right-edge placement fix; slower touchpad scrolling in Chromium-based browsers. |
-| Desktop | Default agent (Claude Code, set only if unset); Starship theme set once per machine, so a later switch sticks; Strata as the file manager (folders, file chooser, "Show in folder"). |
+| Desktop | Default agent (Claude Code, set only if unset); Starship theme set once per machine, so a later switch sticks. |
 | Dictation | Superwhisper through Omarchy's own installer and keys, pinned to its local offline model; automatic language detection, balanced tone, vocabulary learned from corrections, clipboard restored after inserting text. |
 | Security | YubiKey Bio for `sudo` and polkit: Omarchy's `omarchy setup security fido2` owns the packages, authfile and PAM lines; this repo adds a fixed `pam://omarchy` origin and `userverification=1`, so a fingerprint match is required, not just a touch. |
 | Removed defaults | Basecamp, HEY and Claude webapps. HEY's mail/calendar keys are rebound to Gmail/Google Calendar. |

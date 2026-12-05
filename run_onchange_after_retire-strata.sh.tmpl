@@ -1,0 +1,53 @@
+#!/bin/bash
+# Hand file management back to Omarchy's Folio and remove Strata, which its
+# upstream installer put under ~/.local. Omarchy's own migrations only replace
+# Nautilus, so Strata's folder handler, file chooser and dock pin are undone
+# here. Each step checks first, so a machine without Strata changes nothing.
+# Delete this script once every machine has applied it.
+set -euo pipefail
+
+{{ template "merge-file.sh" }}
+
+bin="$HOME/.local/bin/strata"
+data="${XDG_DATA_HOME:-$HOME/.local/share}"
+portals="$HOME/.config/xdg-desktop-portal/hyprland-portals.conf"
+shell_json="$HOME/.config/omarchy/shell.json"
+
+# Omarchy keeps Nautilus, and skips Folio, while another package needs Nautilus.
+if [ -x "$bin" ] && ! omarchy-pkg-present folio; then
+    echo "retire-strata: Folio is not installed; keeping Strata for now." >&2
+    exit 1
+fi
+
+# Strata's own uninstallers restore the configs it changed, so they run first.
+if [ -x "$bin" ]; then
+    if grep -qs '^# Managed by Strata' "$HOME/.config/udiskie/config.yml"; then
+        "$bin" --uninstall-udiskie-unlock
+    fi
+    if [ -e "$data/xdg-desktop-portal/portals/strata.portal" ]; then
+        "$bin" --uninstall-portal
+    fi
+fi
+
+# Same choice as Omarchy's migration: Folio, then GTK where Folio has no chooser.
+if [ -f "$portals" ] && grep -qx '\[preferred\]' "$portals" &&
+    ! grep -q '^org\.freedesktop\.impl\.portal\.FileChooser=' "$portals"; then
+    sed --follow-symlinks -i '/^\[preferred\]$/a org.freedesktop.impl.portal.FileChooser=folio;gtk' "$portals"
+    systemctl --user try-restart xdg-desktop-portal.service || true
+fi
+
+if [ "$(xdg-mime query default inode/directory)" = io.github.lgse.Strata.desktop ]; then
+    xdg-mime default folio.desktop inode/directory
+fi
+
+# Pins that still hold Strata were seeded from Omarchy's old defaults; dropping
+# them lets the dock show the current defaults.
+if [ -f "$shell_json" ] && jq -e '(.dock.pinned // []) | index("io.github.lgse.Strata")' "$shell_json" >/dev/null; then
+    merge_file "$shell_json" '{}' jq 'del(.dock.pinned)'
+fi
+
+rm -f "$bin" \
+    "$data/applications/io.github.lgse.Strata.desktop" \
+    "$data/icons/hicolor/scalable/apps/io.github.lgse.Strata.svg" \
+    "$data/dbus-1/services/io.github.lgse.Strata.FileManager1.service"
+rm -rf "$HOME/.config/strata"
