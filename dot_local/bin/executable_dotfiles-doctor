@@ -244,16 +244,6 @@ sed -nE 's|^package = "(.+)@([0-9][^"@]*)"$|npm:\1 \2 .chezmoidata/mcp-servers.t
 fi
 
 section "Tracked upstream issues (optional)"
-# A clone of omarchy's polkit plugin with pam_u2f support (omacom/omarchy#16094)
-# shadows the packaged one, so drop it once the package has the fix.
-if [ -d "$HOME/.config/omarchy/plugins/joaodrp.polkit" ]; then
-    if grep -q pam_u2f /usr/share/omarchy/shell/plugins/polkit/PolkitModel.js 2>/dev/null; then
-        opt "polkit plugin clone no longer needed" \
-            "omarchy plugin enable omarchy.polkit && omarchy plugin remove joaodrp.polkit --yes && omarchy restart shell"
-    else
-        ok "polkit plugin clone (pam_u2f) still needed"
-    fi
-fi
 # Workarounds carry a "REVERT once <owner>/<repo>#<n>" marker. Report each
 # issue or PR state; for Omarchy's own, also whether the merged fix is in the
 # installed release, which is when the workaround can go.
