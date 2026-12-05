@@ -106,11 +106,13 @@ merge_file "$config" '{}' jq --argjson entries "$entries" --argjson ours "$ours"
   | .bar.layout |= map_values(if type == "array" then . else [] end)
   | .bar.layout.right //= []
   # A bar from before Omarchy 4.6, marked by the Omacal clock, moves once to the
-  # 4.6 defaults: Omacal goes and the default widgets it lacks are added.
+  # 4.6 defaults: Omacal goes and the default widgets it lacks, unless disabled,
+  # are added. Delete this step once every machine has applied it.
   | (if placed("crmne.omacal") then
        .bar.layout |= map_values(map(select(wid != "crmne.omacal")))
+       | (.disabledPlugins // []) as $off
        | reduce ($defaults[0].bar.layout | to_entries[] | .key as $k | .value[] | {k: $k, w: .}) as $d (.;
-           if placed($d.w | wid) then . else .bar.layout[$d.k] += [$d.w] end)
+           if placed($d.w | wid) or ($off | index($d.w | wid)) then . else .bar.layout[$d.k] += [$d.w] end)
      else . end)
   | reduce $entries[] as $e (.;
       ($e.id) as $id
@@ -131,7 +133,10 @@ merge_file "$config" '{}' jq --argjson entries "$entries" --argjson ours "$ours"
                  end)
         end
     )
-  | ($defaults[0].bar.layout | map_values(map(wid))
+  # A plugin of ours that Omarchy adds to its default bar takes the default slot.
+  | ($defaults[0].bar.layout | map_values(map(wid))) as $base
+  | ($ours | map_values(map(select(. as $id | [$base[][]] | index($id) | not)))) as $ours
+  | ($base
      | .center += $ours.center
      | .right |= (index("omarchy.tray") as $i
                   | if $i == null then $ours.right + . else .[0:$i+1] + $ours.right + .[$i+1:] end)
