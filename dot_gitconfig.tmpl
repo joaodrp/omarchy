@@ -58,8 +58,8 @@
 	navigate = true
 	line-numbers = true
 
-; Overrides the versioned mise path `gh auth login` writes, which breaks when
-; mise upgrades gh. The empty helper clears the inherited list.
+; Resolves gh through PATH instead of the absolute path `gh auth login` writes,
+; which breaks when gh moves. The empty helper clears the inherited list.
 [credential "https://github.com"]
 	helper =
 	helper = !gh auth git-credential

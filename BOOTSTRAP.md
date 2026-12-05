@@ -10,11 +10,12 @@ everything that chezmoi cannot vendor; loop until it exits 0.
 
 ## Before install (human)
 
-1. **Firmware:** Secure Boot off (the Omarchy ISO is unsigned).
+1. **Firmware:** Secure Boot off for the install (the Omarchy ISO is
+   unsigned). Leave TPM 2.0 and IOMMU (AMD-Vi / VT-d) on: Secure Boot needs
+   them later.
 2. **Dual boot only:** in Windows, turn BitLocker / Device encryption off and
    leave unallocated space for Omarchy. The installer refuses an encrypted disk.
-3. **Install Omarchy.** Give it a separate EFI partition when dual booting, so
-   Windows updates cannot touch Limine.
+3. **Install Omarchy,** letting the installer choose the boot layout.
 
 ## First boot (human)
 
@@ -119,4 +120,4 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
   ```
 - YubiKey: plug it in, `omarchy-yubikey-enroll`, `chezmoi apply`.
 - Thunderbolt keyboard at LUKS: `auto` decides on the first apply with the dock attached; see `run_after_thunderbolt-keyboard-at-luks.sh.tmpl`.
-- Windows dual boot with BitLocker: with Secure Boot off, BitLocker seals to the boot chain it was enabled on, and Windows' own restarts go through Limine. Enable it after booting Windows from Limine's menu (or `reboot-windows`), keep starting Windows that way, and expect a recovery-key prompt after each Limine update. REVERT once omacom/omarchy#10945 is fixed upstream (PR #12246): move to Secure Boot (`sbctl enroll-keys -m`), suspend BitLocker in Windows first, then re-add its TPM protector and confirm PCR profile 7, 11.
+- Secure Boot (opt-in): *Setup > Security > Secure Boot* in the Omarchy menu, following Omarchy's Secure Boot guide. A Limine machine first moves to systemd-boot; that move can't be undone and deletes older snapshots. With Windows and BitLocker, save the recovery key off the machine and suspend BitLocker (`manage-bde -protectors -disable C: -RebootCount 0`) before touching firmware keys, and resume it from Windows started through the firmware's boot menu. Check: `sudo omarchy boot secure status` passes every line.
