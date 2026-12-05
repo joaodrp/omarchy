@@ -12,7 +12,8 @@ change.
 
 ## Target
 
-omarchy 4.5 and later. It ships as pacman packages, so
+The latest omarchy release, always: no compatibility code for older
+releases. It ships as pacman packages, so
 `/usr/share/omarchy` is package-owned and `~/.local/share/omarchy` is a symlink
 to it. Hyprland is configured in Lua (`~/.config/hypr/*.lua`), and the desktop
 is Quickshell — no waybar, walker, mako, hyprlock or hypridle.
@@ -26,6 +27,9 @@ is Quickshell — no waybar, walker, mako, hyprlock or hypridle.
   `omarchy install` over raw pacman, and omarchy's own extension points
   (`~/.config/omarchy/hooks/<event>.d/`, shell plugins,
   `~/.config/omarchy/backgrounds/<theme>/`) over hand-rolled equivalents.
+- Lean to omarchy's defaults, including new ones a release brings. List
+  each place this repo differs from a default for the owner to decide;
+  don't keep or drop one unasked.
 - mise holds only language toolchains and tools from language registries
   (`cargo:`, `npm:`, or a `cargo:` git source pinned to a commit); everything
   else is a pacman package.

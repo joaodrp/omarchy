@@ -2,3 +2,5 @@
 .config/omarchy/hooks/post-update
 # Zen is no longer installed; Omarchy rendered this template into its theme.
 .config/omarchy/themed/zen.css.tpl
+# Omacal is no longer used; the bar keeps Omarchy's clock.
+.config/omarchy/plugins/crmne.omacal

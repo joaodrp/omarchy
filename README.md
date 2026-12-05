@@ -1,7 +1,7 @@
 # dotfiles
 
 Personal config managed with [chezmoi](https://chezmoi.io), targeting
-[Omarchy](https://omarchy.org/) 4.5 and later — Arch + Hyprland, with Hyprland
+[Omarchy](https://omarchy.org/), always the latest release — Arch + Hyprland, with Hyprland
 configured in Lua and the desktop provided by Quickshell.
 
 ## Bootstrap on a new machine
@@ -43,7 +43,7 @@ Notable files:
 
 | Path | Purpose |
 | --- | --- |
-| `dot_config/hypr/modify_bindings.lua.tmpl` | Fenced block of personal bindings inside Omarchy's `bindings.lua`: mail/calendar keys to the Google webapps, Strata as the file manager, a PiP placement fix, Shift+Mute output switch. |
+| `dot_config/hypr/modify_bindings.lua.tmpl` | Fenced block of personal bindings inside Omarchy's `bindings.lua`: mail/calendar keys to the Google webapps, a PiP placement fix, Shift+Mute output switch. |
 | `dot_config/hypr/modify_input.lua.tmpl` | Fenced block inside Omarchy's `input.lua`: slower touchpad scrolling in Chromium-based browsers and their webapps. |
 | `dot_config/systemd/user/wayvnc-tailnet.service` | Supervised wayvnc on the Tailscale address with PAM authentication and TLS/RSA-AES encryption, started with the graphical session. |
 | `dot_local/bin/executable_clone-my-repos` | Clones every non-archived source repo of the account and its orgs under `~/Developer`, and fast-forwards default branches that aren't checked out. Run daily by `clone-my-repos.timer`. |
@@ -61,7 +61,7 @@ Notable files:
 | Area | Details |
 | --- | --- |
 | Hyprland | Personal bindings block; PiP right-edge placement fix; slower touchpad scrolling in Chromium-based browsers. |
-| Desktop | Default agent (Claude Code, set only if unset); Starship theme set once per machine, so a later switch sticks; Strata as the file manager (folders, file chooser, "Show in folder"). |
+| Desktop | Default agent (Claude Code, set only if unset); Starship theme set once per machine, so a later switch sticks. |
 | Dictation | Superwhisper through Omarchy's own installer and keys, pinned to its local offline model; automatic language detection, balanced tone, vocabulary learned from corrections, clipboard restored after inserting text. |
 | Security | YubiKey Bio for `sudo` and polkit: Omarchy's `omarchy setup security fido2` owns the packages, authfile and PAM lines; this repo adds a fixed `pam://omarchy` origin and `userverification=1`, so a fingerprint match is required, not just a touch. |
 | Removed defaults | Basecamp, HEY and Claude webapps. HEY's mail/calendar keys are rebound to Gmail/Google Calendar. |
@@ -72,7 +72,7 @@ Notable files:
 | CLI tooling | Highlights: `agent-browser`, `defuddle`, `td` (Todoist), `glab`, `gws` (Google Workspace), `x-stitch` (rejoins split X carousels), `unifly` (UniFi network CLI), `qemu` (headless VMs, UEFI), `gitleaks`. Main declarations in `run_onchange_install-packages.sh` and `dot_config/mise/config.toml`. |
 | AI agents | `.chezmoitemplates/agent-preferences.md` is the single source of global prefs, rendered into `~/.claude/CLAUDE.md`, the Codex/OpenCode `AGENTS.md`, and Antigravity's `~/.gemini/GEMINI.md`. MCP servers load only their own declared keys from a `chmod 600` env file materialized from 1Password (`refresh-agent-secrets`), so they start without an `op` prompt over SSH. Desktop control through the hypruse MCP server, in background mode (agents act only on their own workspaces; Super+Alt+Backspace stops it), with Chromium and Brave Origin building accessibility trees for it. ChatGPT and Claude desktop via `omarchy install`, Grok Bot as a package; Claude desktop's keyring flag in `claude-desktop-flags.conf`. Pinned agent skills (`.chezmoidata/agent-skills.toml`) and the Todoist CLI skill for every agent. |
 | Fonts | Inter and JetBrains Mono mapped over the CSS `system-ui`/`-apple-system`/`ui-monospace` stack, so macOS-styled pages (GitHub, etc.) get open-source look-alikes; Apple's SF fonts are licensed for Apple platforms only. |
-| Apps | Dropbox (run from the package only, never a self-downloaded copy), Telegram, Calibre, LaTeX (TeX Live), PhotoCraft and LightCraft (latest upstream release, checksum-verified), Chromium Google OAuth flags; Brave Origin as the default browser (set once, so a later switch sticks), Firefox alongside it. Local models: Ollama in the build for the machine's GPU (CUDA on NVIDIA, ROCm where set up, Vulkan elsewhere, integrated GPUs included), at boot on 127.0.0.1, with llmfit to find models that fit; LM Studio and Jan as desktop apps on x86-64. Obsidian and 1Password (at login) run with `--force-device-scale-factor=1` until omacom/omarchy#8574 is fixed. |
+| Apps | Dropbox (run from the package only, never a self-downloaded copy), Telegram, Calibre, LaTeX (TeX Live), PhotoCraft and LightCraft (latest upstream release, checksum-verified); Brave Origin as the default browser (set once, so a later switch sticks), Firefox alongside it. Obsidian and 1Password (at login) run with `--force-device-scale-factor=1` until omacom/omarchy#8574 is fixed. |
 | Audio | HDA codec power save disabled on AC machines (by chassis) to stop idle pops; AirPlay receivers as PipeWire outputs via `pipewire-zeroconf`. |
 | Speaker tuning | Laptop 13 Pro only: Framework's Windows (Dolby) tuning as a PipeWire filter-chain, rebuilt from the latest driver bundle and a pinned converter (an apply flags newer releases). Until omacom/omarchy discussion 19263 lands, the filter is hidden from the audio panel via platform hints, and Shift+Mute runs an `audio-output-switch` wrapper that steps past it. |
 | Hardware | `hid_apple` fnmode override; `usb_modeswitch` for the Wi-Fi dongle; the Framework light sensor rebound after resume, where it reads 0 until then; the Framework power button blinks while the fingerprint reader waits for a touch, pausing while every display is off. |

@@ -9,7 +9,6 @@ repo=(
     calibre               # e-book manager, GUI and CLI tools
     caligula              # TUI disk-image writer that verifies the write
     clang                 # also clang-format and clang-tidy for C and C++
-    cmake                 # C and C++ builds
     dcraw                 # camera RAW decoder for image previews
     dmidecode             # hardware inventory from the DMI/SMBIOS tables
     git-delta             # syntax-highlighting pager for lazygit and git diff
@@ -19,7 +18,6 @@ repo=(
     glab                  # GitLab CLI
     googleworkspace-cli   # gws; Google Workspace CLI (Calendar, Gmail, Drive, ...)
     herdr-core            # hc; Herdr core runtime
-    python-huggingface-hub   # hf; Hugging Face model downloads
     grok-bot              # Grok Bot desktop agent
     go-yq                 # mikefarah/yq; the merge scripts edit TOML with it
     inter-font            # mapped over CSS system-ui / -apple-system

@@ -345,12 +345,7 @@ fi
 
 if [ -e "$PENDING" ]; then
   echo "Rebuilding initramfs..."
-  # Where limine owns the UKI there are no presets, and the mkinitcpio wrapper
-  # only offers this behind an interactive prompt.
-  if command -v limine-mkinitcpio >/dev/null 2>&1; then
-    sudo limine-mkinitcpio
-  else
-    sudo mkinitcpio -P
-  fi
+  # Covers both Limine and systemd-boot, and exits non-zero on failure.
+  sudo omarchy-boot-rebuild
   rm -f "$PENDING"
 fi

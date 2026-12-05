@@ -1,4 +1,4 @@
-# The stock agents and CLIs are Omarchy's, declared in /etc/mise/conf.d.
+# Omarchy installs its agents and CLIs as packages; this file holds the rest.
 [tools]
 "cargo:cfspeedtest" = "latest"
 # Pinned: third-party and privileged; bump after reviewing the release.
