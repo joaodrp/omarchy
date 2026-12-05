@@ -30,10 +30,13 @@ if [ -x "$bin" ]; then
 fi
 
 # Same choice as Omarchy's migration: Folio, then GTK where Folio has no chooser.
-if [ -f "$portals" ] && grep -qx '\[preferred\]' "$portals" &&
-    ! grep -q '^org\.freedesktop\.impl\.portal\.FileChooser=' "$portals"; then
-    sed --follow-symlinks -i '/^\[preferred\]$/a org.freedesktop.impl.portal.FileChooser=folio;gtk' "$portals"
-    systemctl --user try-restart xdg-desktop-portal.service || true
+# A Strata entry the uninstaller left behind is replaced too.
+if [ -f "$portals" ] && grep -qx '\[preferred\]' "$portals"; then
+    sed --follow-symlinks -i '/^org\.freedesktop\.impl\.portal\.FileChooser=.*strata/d' "$portals"
+    if ! grep -q '^org\.freedesktop\.impl\.portal\.FileChooser=' "$portals"; then
+        sed --follow-symlinks -i '/^\[preferred\]$/a org.freedesktop.impl.portal.FileChooser=folio;gtk' "$portals"
+        systemctl --user try-restart xdg-desktop-portal.service || true
+    fi
 fi
 
 if [ "$(xdg-mime query default inode/directory)" = io.github.lgse.Strata.desktop ]; then
