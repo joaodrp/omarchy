@@ -8,7 +8,7 @@ package = "@perplexity-ai/mcp-server@1.5.0"
 env = { PERPLEXITY_API_KEY = "op://Personal/Perplexity/api_key" }
 
 [mcp_servers.context7]
-package = "@upstash/context7-mcp@4.9.2"
+package = "@upstash/context7-mcp@4.9.4"
 env = { CONTEXT7_API_KEY = "op://Personal/Context7/api_key" }
 
 # Desktop control on Hyprland. Background mode keeps the agent on its own
