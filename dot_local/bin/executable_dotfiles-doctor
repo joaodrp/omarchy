@@ -88,6 +88,8 @@ if [ -z "$upstream" ]; then
     section "Desktop"
     check "default agent set" "chezmoi apply" \
         bash -c '[ -n "$(omarchy-default-agent)" ]'
+    check "dock turned off" "chezmoi apply" \
+        bash -c '[ "$(omarchy-dock visibility)" = off ]'
     check "superwhisper selected for dictation" "chezmoi apply" \
         bash -c '[ "$(omarchy-default-dictation 2>/dev/null)" = superwhisper ]'
     check "superwhisper running" "omarchy install dictation superwhisper --background" \

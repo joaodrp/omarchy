@@ -149,3 +149,8 @@ merge_file "$config" '{}' jq --argjson entries "$entries" --argjson ours "$ours"
       | reduce ($layout | keys_unsorted[]) as $k (.;
           .[$k] = ([$layout[$k][] as $id | $all[] | select(wid == $id)] + (.[$k] // []))))
 '
+
+# No dock: a window minimized into it is easy to lose.
+if command -v omarchy-dock >/dev/null 2>&1 && [ "$(omarchy-dock visibility)" != off ]; then
+    omarchy-dock visibility off >/dev/null
+fi
