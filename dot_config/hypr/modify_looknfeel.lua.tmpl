@@ -1,0 +1,13 @@
+#!/bin/bash
+# Re-append my Hyprland look'n'feel block, replacing any earlier copy.
+set -e
+
+{{ template "strip-dotfiles-blocks.sh" }}
+
+cat <<'EOF2'
+
+-- >>> dotfiles: personal look'n'feel >>>
+-- No titlebars on floating windows; Super + drag moves them.
+hl.window_rule({ match = { class = ".*" }, ["hyprbars:no_bar"] = true })
+-- <<< dotfiles: personal look'n'feel <<<
+EOF2
