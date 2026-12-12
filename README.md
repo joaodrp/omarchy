@@ -16,12 +16,12 @@ chezmoi init --source ~/Developer/github.com/joaodrp/omarchy joaodrp/omarchy
 chezmoi apply
 ```
 
-`init` prompts for the email for git commits, the Home Assistant URL for its
-webapp, this machine's ControlD resolver ID, and whether to authorize the
-Thunderbolt dock at the LUKS prompt (`auto` installs that hook only where the
-dock's keyboard needs it). The URL and resolver ID can be left blank to skip them.
-The clone lives under `~/Developer/<host>/<org>/<repo>` like any other
-project; `sourceDir` is persisted so later commands find it.
+`init` prompts for the Tailscale hostname, the email for git commits, the Home
+Assistant URL for its webapp, this machine's ControlD resolver ID, and whether
+to authorize the Thunderbolt dock at the LUKS prompt (`auto` installs that hook
+only where the dock's keyboard needs it). The URL and resolver ID can be left
+blank to skip them. The clone lives under `~/Developer/<host>/<org>/<repo>` like
+any other project; `sourceDir` is persisted so later commands find it.
 
 `chezmoi apply` is idempotent — re-run after any drift. `dotfiles-doctor`
 reports what is still missing; `dotfiles-doctor --upstream` checks only the

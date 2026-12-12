@@ -3,7 +3,8 @@
 # every apply rather than from an installer: authenticating happens long after
 # the install, and does not change any script's hash.
 #
-# `--ssh` lets tailnet peers SSH/Mosh in, ACL-gated, no keys.
+# `--ssh` lets tailnet peers SSH/Mosh in, ACL-gated, no keys. `--hostname`
+# comes from the chezmoi prompt; blank (or not yet prompted) leaves it alone.
 #
 # `--accept-dns` lets tailscaled own MagicDNS on its own link, leaving ControlD
 # the default. Safe only while the tailnet's "Override DNS servers" is off; with
@@ -19,9 +20,11 @@ tailscale status >/dev/null 2>&1 || exit 0
 # a converged apply (the post-update hook included) needs none. The operator
 # and Taildrop receiving repeat omarchy's post-login install steps, which an
 # interrupted login skips for good: its installer never runs again.
+host={{ index . "hostname" | default "" | quote }}
 if ! tailscale debug prefs 2>/dev/null |
-    jq -e --arg me "$USER" '.RunSSH and .CorpDNS and .OperatorUser == $me' >/dev/null; then
-    sudo tailscale set --ssh --accept-dns=true --operator="$USER"
+    jq -e --arg me "$USER" --arg host "$host" \
+        '.RunSSH and .CorpDNS and .OperatorUser == $me and ($host == "" or .Hostname == $host)' >/dev/null; then
+    sudo tailscale set --ssh --accept-dns=true --operator="$USER" ${host:+--hostname="$host"}
 fi
 systemctl --user is-enabled --quiet omarchy-tailscale-receive.service ||
     systemctl --user enable --now omarchy-tailscale-receive.service

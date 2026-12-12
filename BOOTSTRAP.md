@@ -63,6 +63,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    ```
 
    Prompts, asked once and stored in `~/.config/chezmoi/chezmoi.toml`:
+   - Tailscale hostname: defaults to the system hostname
    - email for git commits
    - Home Assistant URL for its webapp: blank to skip
    - ControlD resolver ID: blank leaves DNS to Omarchy; add it later and re-apply
@@ -73,6 +74,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
 
    ```bash
    chezmoi init --no-tty --source ~/Developer/github.com/joaodrp/omarchy \
+     --promptString "Tailscale hostname for this machine=..." \
      --promptString "Email for git commits=..." \
      --promptString "Home Assistant URL for its webapp (blank to skip)=..." \
      --promptString "ControlD resolver ID for this machine (endpoint's Show Resolvers screen; blank to leave DNS alone)=..." \
