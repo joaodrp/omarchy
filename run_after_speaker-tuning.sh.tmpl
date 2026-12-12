@@ -97,7 +97,7 @@ if [ "${installed[0]:-}" = "$release" ] && conf_ok &&
 fi
 
 # The converter is pinned; say once when a newer release is out.
-latest=$(curl -fsSL --max-time 10 "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null |
+latest=$(curl -fsSL --proto '=https' --tlsv1.2 --max-time 10 "https://api.github.com/repos/$repo/releases/latest" 2>/dev/null |
     jq -r '.tag_name // empty' 2>/dev/null) || latest=
 if [ -n "$latest" ] && [ "$latest" != "$release" ] &&
     [ "$(printf '%s\n' "$release" "$latest" | sort -V | tail -n1)" = "$latest" ] &&
@@ -110,10 +110,10 @@ fi
 # Framework's release pages list each download with its SHA256 in one row.
 latest_bundle() {
     local page version
-    page=$(curl -fsSL --connect-timeout 10 --max-time 15 --retry 2 "$index") || return 1
+    page=$(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 15 --retry 2 "$index") || return 1
     version=$(grep -oE 'intel-core-ultra-3/[0-9][0-9.]*' <<<"$page" | sort -uV | tail -1)
     [ -n "$version" ] || return 1
-    page=$(curl -fsSL --connect-timeout 10 --max-time 15 --retry 2 "$index$version") || return 1
+    page=$(curl -fsSL --proto '=https' --tlsv1.2 --connect-timeout 10 --max-time 15 --retry 2 "$index$version") || return 1
     printf '%s\n' "${page//bios-download-row/$'\n'}" |
         grep -m1 'downloads\.frame\.work/driver/' |
         grep -oE 'href="https://downloads\.frame\.work/driver/[^"]+\.exe"|SHA256 · [0-9A-Fa-f]{64}' |
@@ -140,7 +140,7 @@ if [ ! -r "$exe" ]; then
     # Resumes a partial download; a corrupt one is dropped, to be fetched again
     # on the next apply.
     if ! verified; then
-        curl -fL --retry 3 --retry-delay 5 -C - -o "$exe.part" "$url" || true
+        curl -fL --proto '=https' --tlsv1.2 --retry 3 --retry-delay 5 -C - -o "$exe.part" "$url" || true
         if ! verified; then
             rm -f "$exe.part"
             notify "Speaker tuning not updated" "The driver bundle failed to download or verify; the current tuning stays."

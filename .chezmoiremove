@@ -4,3 +4,5 @@
 .config/omarchy/themed/zen.css.tpl
 # Omacal is no longer used; the bar keeps Omarchy's clock.
 .config/omarchy/plugins/crmne.omacal
+# dns-controld runs as root, so it is installed root-owned in /usr/local/bin.
+.local/bin/dns-controld

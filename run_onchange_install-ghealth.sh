@@ -1,9 +1,10 @@
 #!/bin/bash
 # Google Health CLI, the successor to the Fitbit Web API.
 #
-# Built from a pinned source tarball. go.mod declares the bare module path
-# `ghealth`, so `go install <repo>@<rev>` cannot resolve it and no mise backend
-# applies; upstream publishes no tag or release either.
+# Built from a pinned commit, fetched with git, which verifies the content
+# against the commit hash. go.mod declares the bare module path `ghealth`, so
+# `go install <repo>@<rev>` cannot resolve it and no mise backend applies;
+# upstream publishes no tag or release either.
 #
 # REVERT once Google-Health-API/google-health-cli#16 is fixed upstream.
 set -eo pipefail
@@ -16,8 +17,9 @@ install -d -m700 "${XDG_CONFIG_HOME:-$HOME/.config}/ghealth"
 
 src=$(mktemp -d)
 trap 'rm -rf "$src"' EXIT
-curl -fsSL "https://codeload.github.com/Google-Health-API/google-health-cli/tar.gz/$COMMIT" |
-  tar -xz -C "$src" --strip-components=1
+git -C "$src" init -q
+git -C "$src" fetch -q --depth 1 https://github.com/Google-Health-API/google-health-cli.git "$COMMIT"
+git -C "$src" -c advice.detachedHead=false checkout -q "$COMMIT"
 
 install -d "$HOME/.local/bin"
 # mise exec rather than a bare `go`: this can run before the mise tools install.
