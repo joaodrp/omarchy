@@ -1,0 +1,66 @@
+#!/bin/bash
+# Set my herdr keys on the config Omarchy seeds and migrates, leaving the rest
+# to Omarchy. TOML allows each table once, so keys are set in place rather
+# than appended as a block. Idempotent.
+set -euo pipefail
+
+input=$(cat)
+if [ -z "$input" ]; then
+    seed=/usr/share/omarchy/config/herdr/config.toml
+    [ -r "$seed" ] || exit 0
+    input=$(cat "$seed")
+fi
+
+output=$(awk '
+BEGIN {
+    # table, key, value; "" is the top level. Inserted in this order.
+    n_want = split("|onboarding|false" SUBSEP \
+        "ui|agent_panel_sort|\"priority\"" SUBSEP \
+        "ui|status_indicators|\"symbols\"", rows, SUBSEP)
+    for (r = 1; r <= n_want; r++) {
+        split(rows[r], f, "|")
+        wt[r] = f[1]; wk[r] = f[2]; wv[r] = f[3]; want[f[1], f[2]] = r
+    }
+}
+# Table name of a header line, "" otherwise. Array-of-tables get a [[ prefix
+# so their keys never count as a plain table'"'"'s.
+function header(s,   t) {
+    if (s !~ /^[[:space:]]*\[\[?[^]]+\]\]?[[:space:]]*(#.*)?$/) return ""
+    t = s; sub(/^[[:space:]]*/, "", t); sub(/\][^]]*$/, "", t)
+    if (t ~ /^\[\[/) { sub(/^\[\[/, "", t); sub(/\]$/, "", t); gsub(/[[:space:]]/, "", t); return "[[" t }
+    sub(/^\[/, "", t); gsub(/[[:space:]]/, "", t); return t
+}
+function emit(tbl,   r) {
+    for (r = 1; r <= n_want; r++)
+        if (wt[r] == tbl && !((tbl, wk[r]) in have)) { print wk[r] " = " wv[r]; have[tbl, wk[r]] = 1 }
+}
+{ line[++n] = $0 }
+END {
+    t = ""
+    for (i = 1; i <= n; i++) {
+        if ((h = header(line[i])) != "") { t = h; tables[t] = 1; continue }
+        if (match(line[i], /^[[:space:]]*[A-Za-z0-9_-]+[[:space:]]*=/)) {
+            k = line[i]; sub(/^[[:space:]]*/, "", k); sub(/[[:space:]]*=.*/, "", k)
+            if ((t, k) in want) { at[i] = k; have[t, k] = 1 }
+        }
+    }
+    emit("")
+    t = ""
+    for (i = 1; i <= n; i++) {
+        if (i in at) { print at[i] " = " wv[want[t, at[i]]]; continue }
+        print line[i]
+        if ((h = header(line[i])) != "") { t = h; emit(t) }
+    }
+    for (r = 1; r <= n_want; r++)
+        if (wt[r] != "" && !(wt[r] in tables)) { print ""; print "[" wt[r] "]"; tables[wt[r]] = 1; emit(wt[r]) }
+}
+' <<<"$input")
+
+# The awk edit reads TOML line by line; if a form it does not know (dotted
+# keys, multiline strings) made the result invalid, keep the file as it was.
+if python3 -c 'import sys, tomllib; tomllib.loads(sys.stdin.read())' <<<"$output" 2>/dev/null; then
+    printf '%s\n' "$output"
+else
+    echo "herdr config: could not set my keys; left as is" >&2
+    printf '%s\n' "$input"
+fi
