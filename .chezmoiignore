@@ -9,3 +9,7 @@ BOOTSTRAP.md
 {{ if not (output "sh" "-c" "bootctl list --json=short 2>/dev/null | jq -r 'first(.[].id | select(startswith(\"Windows\"))) // empty' || true") -}}
 .local/bin/reboot-windows
 {{ end -}}
+
+{{ if not (and (hasKey . "controld_tailnet_profile") .controld_tailnet_profile) -}}
+.config/omarchy/hooks/post-update.d/controld-tailnet
+{{ end -}}

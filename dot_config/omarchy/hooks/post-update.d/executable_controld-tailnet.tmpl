@@ -1,0 +1,12 @@
+#!/bin/bash
+# Keep Control D's tailnet spoof rules in step with the tailnet after
+# `omarchy update`. Sorts after chezmoi-apply, which installs the script and
+# signs cdctl in. Non-fatal: a sync that cannot run waits for the next update.
+command -v mise >/dev/null 2>&1 && command -v tailscale >/dev/null 2>&1 || exit 0
+mise which cdctl >/dev/null 2>&1 || exit 0
+
+log="${XDG_STATE_HOME:-$HOME/.local/state}/controld-tailnet.log"
+mkdir -p "$(dirname "$log")"
+date -Is >"$log"
+mise exec -- "$HOME/.local/bin/controld-tailnet" {{ .controld_tailnet_profile | squote }} >>"$log" 2>&1 ||
+    echo "controld-tailnet: sync skipped or failed; see $log" >&2

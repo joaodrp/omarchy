@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Mirror tailnet MagicDNS names into a Control D profile as spoof rules, so
+# devices resolving through Control D (phones on its DNS profile) reach them.
+# Rules live in folder Tailscale; ones for nodes that left the tailnet are
+# dropped. Shares its folder and comment with the macOS dotfiles' copy, so
+# either can sync. Idempotent: only differing rules are written.
+set -euo pipefail
+export LC_ALL=C
+
+usage() { echo "Usage: controld-tailnet <profile> [-n]" >&2; exit 2; }
+profile=${1:-}
+dry=${2:-}
+[[ -n $profile && $profile != -* ]] || usage
+case "$dry" in "" | -n | --dry-run) ;; *) usage ;; esac
+
+folder=Tailscale comment="tailnet (just controld-tailnet)"
+cd=(cdctl -p "$profile" -q --timeout 15)
+api=("${cd[@]}" -y)
+n=()
+[ -z "$dry" ] || n=(--dry-run)
+status=$(tailscale status --json)
+# A stopped or starting node lists no peers, and syncing then would delete their rules
+[ "$(jq -r '.BackendState // ""' <<<"$status")" = Running ] || { echo "Tailscale is not running; nothing synced"; exit 1; }
+# hostname <tab> IPv4 <tab> IPv6 for every node under this tailnet's MagicDNS suffix
+want=$(jq -r '(.MagicDNSSuffix // "") as $s | select($s != "") | ([.Self] + [.Peer // {} | .[]])[]
+    | [(.DNSName // "" | rtrimstr(".")), ((.TailscaleIPs // []) | map(select(test("^100\\."))) | .[0] // ""),
+       ((.TailscaleIPs // []) | map(select(contains(":"))) | .[0] // "")]
+    | select((.[0] | endswith("." + $s) and test("^[a-z0-9][a-z0-9.-]*$")) and .[1] != "") | @tsv' <<<"$status" | sort -u)
+[ -n "$want" ] || { echo "No tailnet names found; nothing synced"; exit 1; }
+# Reads fail loudly: treating a failed read as "no rules" would recreate or delete rules
+folders=$("${cd[@]}" folder list --json)
+rules=$("${cd[@]}" rule list --json)
+in_folder=(--folder "$folder")
+if ! jq -e --arg f "$folder" 'any(.[]; .name == $f)' <<<"$folders" >/dev/null; then
+    "${api[@]}" folder create "$folder" ${n[@]+"${n[@]}"}
+    [ -z "$dry" ] || in_folder=() # a dry run creates no folder to put rules in
+fi
+# hostname <tab> IPv4 <tab> IPv6 <tab> action <tab> enabled <tab> folder, for every rule in the profile
+have=$(jq -r '.[] | [.hostname, (.via // ""), (.via6 // ""), (.action // ""), (.enabled | tostring), (.folder // "")] | @tsv' <<<"$rules")
+while IFS=$'\t' read -r host v4 v6; do
+    cur=$(awk -F'\t' -v h="$host" '$1 == h' <<<"$have")
+    [ "$cur" != "$(printf '%s\t%s\t%s\tspoof\ttrue\t%s' "$host" "$v4" "$v6" "$folder")" ] || continue
+    args=(--action spoof --via "$v4" --enabled)
+    [ -z "$v6" ] || args+=(--via6 "$v6")
+    # `rule update` merges, so it cannot clear an IPv6 target: recreate the rule instead
+    if [ -n "$cur" ] && { [ -n "$v6" ] || [ -z "$(cut -f3 <<<"$cur")" ]; }; then
+        echo "update $host"
+        "${api[@]}" rule update "$host" "${args[@]}" ${in_folder[@]+"${in_folder[@]}"} ${n[@]+"${n[@]}"}
+        continue
+    fi
+    if [ -n "$cur" ]; then echo "delete $host"; "${api[@]}" rule delete "$host" ${n[@]+"${n[@]}"}; fi
+    echo "create $host"
+    "${api[@]}" rule create "$host" "${args[@]}" ${in_folder[@]+"${in_folder[@]}"} --comment "$comment" ${n[@]+"${n[@]}"}
+done <<<"$want"
+# Drop the folder's rules for nodes that left the tailnet. A node that sees no
+# peers (fresh login, restrictive ACL) would drop every other node's rule.
+if [ "$(jq '.Peer // {} | length' <<<"$status")" -eq 0 ]; then
+    echo "Tailscale lists no peers; kept existing rules" >&2
+else
+    stale=$(awk -F'\t' -v f="$folder" '$6 == f { print $1 }' <<<"$have" | sort -u | comm -23 - <(cut -f1 <<<"$want" | sort -u))
+    while IFS= read -r host; do
+        [ -n "$host" ] || continue
+        echo "delete $host"
+        "${api[@]}" rule delete "$host" ${n[@]+"${n[@]}"}
+    done <<<"$stale"
+fi
+echo "$profile: $(wc -l <<<"$want" | tr -d ' ') tailnet names in folder $folder"
