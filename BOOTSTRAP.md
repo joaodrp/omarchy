@@ -63,7 +63,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    ```
 
    Prompts, asked once and stored in `~/.config/chezmoi/chezmoi.toml`:
-   - personal email
+   - email for git commits
    - Home Assistant URL for its webapp: blank to skip
    - ControlD resolver ID: blank leaves DNS to Omarchy; add it later and re-apply
    - Thunderbolt dock at LUKS: `auto`
@@ -73,7 +73,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
 
    ```bash
    chezmoi init --no-tty --source ~/Developer/github.com/joaodrp/omarchy \
-     --promptString "Personal email=..." \
+     --promptString "Email for git commits=..." \
      --promptString "Home Assistant URL for its webapp (blank to skip)=..." \
      --promptString "ControlD resolver ID for this machine (endpoint's Show Resolvers screen; blank to leave DNS alone)=..." \
      --promptChoice "Authorize the Thunderbolt dock at the LUKS prompt (auto: only when the dock's keyboard needs it)=auto" \

@@ -1,4 +1,4 @@
-{{- $personal_email := promptStringOnce . "personal_email" "Personal email" -}}
+{{- $personal_email := promptStringOnce . "personal_email" "Email for git commits" -}}
 {{- $home_assistant_url := promptStringOnce . "home_assistant_url" "Home Assistant URL for its webapp (blank to skip)" -}}
 {{- $controld_resolver_id := promptStringOnce . "controld_resolver_id" "ControlD resolver ID for this machine (endpoint's Show Resolvers screen; blank to leave DNS alone)" -}}
 {{- $thunderbolt_keyboard_at_luks := promptChoiceOnce . "thunderbolt_keyboard_at_luks" "Authorize the Thunderbolt dock at the LUKS prompt (auto: only when the dock's keyboard needs it)" (list "auto" "on" "off") "auto" -}}
