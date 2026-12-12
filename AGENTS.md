@@ -30,6 +30,10 @@ is Quickshell — no waybar, walker, mako, hyprlock or hypridle.
 - Lean to omarchy's defaults, including new ones a release brings. List
   each place this repo differs from a default for the owner to decide;
   don't keep or drop one unasked.
+- Never pipe a download into a shell, and never run a user-writable script
+  as root. Download to a temp file over `--proto '=https' --tlsv1.2`, verify
+  it where a checksum or signature is published, then run.
+  Anything run as root is installed root-owned.
 - mise holds only language toolchains and tools from language registries
   (`cargo:`, `npm:`, or a `cargo:` git source pinned to a commit); everything
   else is a pacman package.
