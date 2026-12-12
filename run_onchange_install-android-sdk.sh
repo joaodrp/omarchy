@@ -23,7 +23,7 @@ mise install java >/dev/null
 if [ ! -x "$CMDLINE/bin/sdkmanager" ]; then
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
-    curl -fsSL -o "$tmp/$ZIP" "https://dl.google.com/android/repository/$ZIP"
+    curl -fsSL --proto '=https' --tlsv1.2 -o "$tmp/$ZIP" "https://dl.google.com/android/repository/$ZIP"
     echo "$SHA256  $tmp/$ZIP" | sha256sum -c --quiet
     bsdtar -xf "$tmp/$ZIP" -C "$tmp"
     rm -rf "$CMDLINE"
