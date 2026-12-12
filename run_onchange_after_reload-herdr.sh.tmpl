@@ -1,0 +1,5 @@
+#!/bin/bash
+# Reload a running herdr server when my keys change.
+# modify_config.toml hash: {{ include "dot_config/herdr/modify_config.toml" | sha256sum }}
+command -v omarchy-restart-herdr >/dev/null || exit 0
+omarchy-restart-herdr

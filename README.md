@@ -45,6 +45,7 @@ Notable files:
 | --- | --- |
 | `dot_config/hypr/modify_bindings.lua.tmpl` | Fenced block of personal bindings inside Omarchy's `bindings.lua`: mail/calendar keys to the Google webapps, a PiP placement fix, Shift+Mute output switch. |
 | `dot_config/hypr/modify_input.lua.tmpl` | Fenced block inside Omarchy's `input.lua`: slower touchpad scrolling in Chromium-based browsers and their webapps. |
+| `dot_config/herdr/modify_config.toml` | Sets my herdr keys in the config Omarchy seeds and migrates (onboarding off, agent panel by priority, symbol status indicators); the rest stays Omarchy's. A running server reloads when they change. |
 | `dot_config/systemd/user/wayvnc-tailnet.service` | Supervised wayvnc on the Tailscale address with PAM authentication and TLS/RSA-AES encryption, started with the graphical session. |
 | `dot_local/bin/executable_clone-my-repos` | Clones every non-archived source repo of the account and its orgs under `~/Developer`, and fast-forwards default branches that aren't checked out. Run daily by `clone-my-repos.timer`. |
 | `dot_local/bin/executable_dotfiles-doctor` | Read-only check of the state chezmoi cannot vendor (1Password toggles, logins, per-machine answers), plus pinned-repo, pinned-tool, and tracked-issue status. |
