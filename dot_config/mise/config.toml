@@ -20,7 +20,7 @@ node = "lts"
 "npm:@readwise/cli" = { version = "0.5.11", allow_low_downloads = true }
 # Pinned: third-party and privileged; bump after reviewing the release.
 "npm:agent-browser" = "0.45.0"
-"npm:defuddle-cli" = "latest"
+"npm:defuddle" = "latest"
 "npm:pnpm" = "latest"
 # Pinned: third-party and privileged; bump after reviewing the release.
 "pipx:hypruse" = "0.16.1"
