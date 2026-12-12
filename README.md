@@ -49,7 +49,9 @@ Notable files:
 | `dot_local/bin/executable_clone-my-repos` | Clones every non-archived source repo of the account and its orgs under `~/Developer`, and fast-forwards default branches that aren't checked out. Run daily by `clone-my-repos.timer`. |
 | `dot_local/bin/executable_dotfiles-doctor` | Read-only check of the state chezmoi cannot vendor (1Password toggles, logins, per-machine answers), plus pinned-repo, pinned-tool, and tracked-issue status. |
 | `dot_local/bin/executable_reboot-windows` | Reboots once into Limine's Windows entry, the boot path BitLocker is sealed to. Installed only where Limine has a Windows entry. |
+| `dot_local/bin/executable_controld-tailnet` | `controld-tailnet <profile> [-n]`: mirrors tailnet names into a ControlD profile as spoof rules and drops rules for nodes that left; `-n` previews. |
 | `dot_config/omarchy/hooks/post-update.d/executable_chezmoi-apply` | Re-runs `chezmoi apply` after every `omarchy update` so migrations can't clobber overrides. |
+| `dot_config/omarchy/hooks/post-update.d/executable_controld-tailnet.tmpl` | After every `omarchy update`, runs `controld-tailnet` to mirror tailnet names into a ControlD profile, so phones on ControlD DNS resolve tailnet hosts. Only where a profile was given at `chezmoi init`. |
 | `dot_config/mise/config.toml` | The mise-managed toolchains and CLIs, realized by `run_onchange_after_mise-install.sh.tmpl`. |
 | `.chezmoitemplates/install-webapp.sh` | Shared webapp install logic; `run_onchange_install-webapps.sh.tmpl` lists the webapps. |
 | `run_after_merge-*.sh.tmpl` | Merge personal keys into agent/CLI configs (Claude, Codex, OpenCode, Antigravity) and the vendored bar widgets into Omarchy's shell config, without touching each tool's runtime state. |
