@@ -6,6 +6,7 @@ set -e
 repo=(
     7zip                  # also unpacks macOS .dmg/.pkg archives
     ansible               # ansible-core plus the community collections
+    bind                  # dig; named.service stays disabled
     calibre               # e-book manager, GUI and CLI tools
     caligula              # TUI disk-image writer that verifies the write
     clang                 # also clang-format and clang-tidy for C and C++
