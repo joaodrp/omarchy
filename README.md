@@ -12,7 +12,7 @@ agent can walk it with you. The core is:
 
 ```bash
 omarchy pkg add chezmoi
-chezmoi init --source ~/Developer/github.com/joaodrp/omarchy joaodrp/omarchy
+chezmoi init --source ~/Developer/github.com/joaodrp/omarchy https://github.com/joaodrp/omarchy.git
 chezmoi apply
 ```
 

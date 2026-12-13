@@ -29,7 +29,7 @@ src=$(chezmoi source-path 2>/dev/null)
 
 if [ -z "$upstream" ]; then
     section "chezmoi"
-    check "source is $src" "chezmoi init --source ~/Developer/github.com/joaodrp/omarchy joaodrp/omarchy" \
+    check "source is $src" "chezmoi init --source ~/Developer/github.com/joaodrp/omarchy https://github.com/joaodrp/omarchy.git" \
         test "$src" = "$HOME/Developer/github.com/joaodrp/omarchy"
     check "no pending file changes" "chezmoi apply" \
         bash -c 'out=$(chezmoi status --exclude=scripts 2>/dev/null) && [ -z "$out" ]'

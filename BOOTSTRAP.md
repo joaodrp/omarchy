@@ -59,7 +59,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
 
    ```bash
    omarchy pkg add chezmoi
-   chezmoi init --source ~/Developer/github.com/joaodrp/omarchy joaodrp/omarchy
+   chezmoi init --source ~/Developer/github.com/joaodrp/omarchy https://github.com/joaodrp/omarchy.git
    ```
 
    Prompts, asked once and stored in `~/.config/chezmoi/chezmoi.toml`:
