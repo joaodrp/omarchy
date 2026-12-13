@@ -10,8 +10,11 @@ set -e
 {{ template "merge-file.sh" }}
 
 CLAUDE_JSON="$HOME/.claude.json"
+# Private, as Claude creates it: it holds the account and project history.
+[ -f "$CLAUDE_JSON" ] || : >"$CLAUDE_JSON"
+chmod 600 "$CLAUDE_JSON"
 
-servers={{ .mcp_servers | toJson | squote }}
+servers={{ .mcp_servers | toJson | shellQuote }}
 # Ours are the ones run through with-agent-secrets: drop those no longer listed.
 merge_file "$CLAUDE_JSON" '{}' jq --argjson servers "$servers" '
   .mcpServers = ((.mcpServers // {}) | with_entries(select(.value.command != "with-agent-secrets"

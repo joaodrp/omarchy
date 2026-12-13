@@ -11,7 +11,7 @@ set -e
 
 config="$HOME/.config/opencode/opencode.json"
 
-servers={{ .mcp_servers | toJson | squote }}
+servers={{ .mcp_servers | toJson | shellQuote }}
 # Ours are the ones run through with-agent-secrets: drop those no longer listed.
 merge_file "$config" '{}' jq --argjson servers "$servers" '
   .mcp = ((.mcp // {}) | with_entries(select(.value.command[0]? != "with-agent-secrets"
