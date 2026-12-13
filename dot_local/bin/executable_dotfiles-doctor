@@ -25,28 +25,30 @@ check() { # check <label> <fix> <cmd...>
     if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label" "$fix"; fi
 }
 
+# Agents run this from non-interactive shells, which lack mise's tool paths.
+PATH="$PATH:$HOME/.local/bin:$HOME/.local/share/mise/shims"
+
 src=$(chezmoi source-path 2>/dev/null)
 
 if [ -z "$upstream" ]; then
     section "chezmoi"
-    check "source is $src" "chezmoi init --source ~/Developer/github.com/joaodrp/omarchy joaodrp/omarchy" \
+    check "source is $src" "chezmoi init --source ~/Developer/github.com/joaodrp/omarchy https://github.com/joaodrp/omarchy.git" \
         test "$src" = "$HOME/Developer/github.com/joaodrp/omarchy"
     check "no pending file changes" "chezmoi apply" \
         bash -c 'out=$(chezmoi status --exclude=scripts 2>/dev/null) && [ -z "$out" ]'
 
     section "1Password (app: Settings > Developer)"
-    check "CLI integration" "turn on 'Integrate with 1Password CLI'" op account list
+    # `op account list` exits 0 with no accounts when the integration is off.
+    check "CLI integration" "turn on 'Integrate with 1Password CLI'" \
+        bash -c 'op account list --format=json | jq -e "length > 0"'
     check "SSH agent serving keys" "turn on 'Use the SSH agent'" \
         env SSH_AUTH_SOCK="$HOME/.1password/agent.sock" ssh-add -l
     agent_secrets_ok() {
         local env_file="$HOME/.config/agent-secrets.env"
         [ -s "$env_file" ] || return 1
-        [ -n "$src" ] && [ -r "$src/.chezmoidata/mcp-servers.toml" ] || return 0
-        local key
-        while read -r key; do
-            [ -n "$key" ] || continue
-            grep -q "^${key}=" "$env_file" || return 1
-        done < <(awk '/^env[[:space:]]*=/ {
+        [ -n "$src" ] && [ -r "$src/.chezmoidata/mcp-servers.toml" ] || return 1
+        local key keys
+        keys=$(awk '/^env[[:space:]]*=/ {
             while (match($0, /[A-Z0-9_]+[[:space:]]*=/)) {
                 k = substr($0, RSTART, RLENGTH)
                 sub(/[[:space:]]*=.*/, "", k)
@@ -54,6 +56,10 @@ if [ -z "$upstream" ]; then
                 $0 = substr($0, RSTART + RLENGTH)
             }
         }' "$src/.chezmoidata/mcp-servers.toml")
+        [ -n "$keys" ] || return 1
+        for key in $keys; do
+            grep -q "^${key}=" "$env_file" || return 1
+        done
     }
     check "agent secrets materialized" "refresh-agent-secrets (1Password unlocked)" agent_secrets_ok
 
