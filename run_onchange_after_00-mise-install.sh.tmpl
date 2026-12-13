@@ -2,6 +2,7 @@
 # Realize the tools declared in dot_config/mise/config.toml and their
 # post-install artifacts. Keyed on the mise config hash so converged applies
 # skip toolchain installs and skill refreshes: {{ include "dot_config/mise/config.toml" | sha256sum }}
+# 00- so it runs before the other after scripts, which may need these tools.
 set -euo pipefail
 
 # mise's cargo backend shells out to cargo, and rustup's bin dir is absent from
