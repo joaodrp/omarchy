@@ -1,0 +1,25 @@
+#!/bin/bash
+# Global git hooks (core.hooksPath), which every hook name links to. A global
+# hooksPath stops repositories' own .git/hooks from running, so after its own
+# check each hook runs the repository's hook of the same name, if any.
+# Not linked: push-to-checkout, whose mere presence disables git's built-in
+# updateInstead deploy, and reference-transaction and post-index-change, which
+# fire on every ref update and index write.
+set -eu
+
+name=${0##*/}
+
+# Scan staged content for secrets with gitleaks; a no-op without it.
+if [ "$name" = pre-commit ]; then
+    if command -v gitleaks >/dev/null; then
+        gitleaks protect --staged --verbose --redact
+    else
+        echo "gitleaks not installed, skipping secret scan" >&2
+    fi
+fi
+
+hook="$(git rev-parse --git-common-dir)/hooks/$name"
+[ -x "$hook" ] || exit 0
+# A repository hook that links back here would loop.
+[ "$(readlink -f "$hook")" != "$(readlink -f "$0")" ] || exit 0
+exec "$hook" "$@"
