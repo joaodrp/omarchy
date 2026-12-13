@@ -11,6 +11,7 @@ repo=(
     clang                 # also clang-format and clang-tidy for C and C++
     dcraw                 # camera RAW decoder for image previews
     dmidecode             # hardware inventory from the DMI/SMBIOS tables
+    ethtool               # link settings and NIC error counters
     git-delta             # syntax-highlighting pager for lazygit and git diff
     gitleaks              # the global pre-commit secret scan
     git-filter-repo       # history rewrites (scrubbing secrets and identifiers)
@@ -21,6 +22,7 @@ repo=(
     grok-bot              # Grok Bot desktop agent
     go-yq                 # mikefarah/yq; the merge scripts edit TOML with it
     inter-font            # mapped over CSS system-ui / -apple-system
+    iperf3                # throughput and UDP-loss tests between hosts
     just                  # command runner for project justfiles
     mosh                  # roaming-resilient shells over Tailscale
     qemu-base edk2-ovmf qemu-hw-usb-host   # headless VMs, UEFI firmware, USB passthrough
