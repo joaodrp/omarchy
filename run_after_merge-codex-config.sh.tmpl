@@ -21,7 +21,7 @@ mkdir -p "${config%/*}"
 [ -f "$config" ] || : >"$config"
 chmod 600 "$config"
 
-export SERVERS={{ .mcp_servers | toJson | squote }}
+export SERVERS={{ .mcp_servers | toJson | shellQuote }}
 merge_file "$config" '' yq -p toml -o toml '
   .model = "gpt-6.2-sol" |
   .model_reasoning_effort = "high" |

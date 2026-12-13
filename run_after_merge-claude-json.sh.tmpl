@@ -11,7 +11,7 @@ set -e
 
 CLAUDE_JSON="$HOME/.claude.json"
 
-servers={{ .mcp_servers | toJson | squote }}
+servers={{ .mcp_servers | toJson | shellQuote }}
 # Ours are the ones run through with-agent-secrets: drop those no longer listed.
 merge_file "$CLAUDE_JSON" '{}' jq --argjson servers "$servers" '
   .mcpServers = ((.mcpServers // {}) | with_entries(select(.value.command != "with-agent-secrets"
