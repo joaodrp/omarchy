@@ -64,9 +64,14 @@ links_with_default_route() {
         awk '/^Link [0-9]+ \(/ {link=$3} /\+DefaultRoute/ {gsub(/[()]/,"",link); print link}'
 }
 
-# grep reads to the end: `-q` would exit early and fail the pipeline on SIGPIPE.
+# This machine's own endpoint, from the drop-in, so a changed resolver id
+# cannot pass on the old one. grep reads to the end: `-q` would exit early
+# and fail the pipeline on SIGPIPE.
 controld_current() {
-    resolvectl status 2>/dev/null | grep 'Current DNS Server.*dns\.controld\.com' >/dev/null
+    local host
+    host=$(sed -n 's/^DNS=[^#]*#\([^[:space:]]*\).*/\1/p' "$DROPIN" 2>/dev/null)
+    [[ -n $host ]] || return 1
+    resolvectl status 2>/dev/null | grep 'Current DNS Server' | grep -F "#$host" >/dev/null
 }
 
 # ControlD answering is not enough -- a resolver on any uplink could answer
@@ -157,14 +162,15 @@ for _ in $(seq 20); do
     sleep 0.25
 done
 
-# Profiles block with 0.0.0.0 or NXDOMAIN; a real IP means something else
-# answered. controld.com resolving tells NXDOMAIN apart from DNS being down;
-# it goes first so a link still settling reads as down. The current server is
-# read after the lookups, which would have failed resolved over off ControlD.
-# A one-off SERVFAIL on the test name alone would also read as blocked.
-# `|| true` so a total DNS failure still reaches the diagnostics below.
-reachable=$(getent ahostsv4 controld.com 2>/dev/null | awk 'NR==1 {print $1}') || true
-blocked=$(getent ahostsv4 ads.doubleclick.net 2>/dev/null | awk 'NR==1 {print $1}') || true
+# verify.controld.com has an address only through ControlD, so it proves
+# ControlD answered; it goes first so a link still settling reads as down. The
+# ad name resolves upstream, so 0.0.0.0 or NXDOMAIN means the profile blocked
+# it. The current server is read after the lookups, which would have failed
+# resolved over off ControlD. A one-off SERVFAIL on the ad name alone would
+# also read as blocked. `|| true` so a total DNS failure still reaches the
+# diagnostics below.
+reachable=$(getent ahostsv4 verify.controld.com 2>/dev/null | awk 'NR==1 {print $1}') || true
+blocked=$(getent ahostsv4 pagead2.googlesyndication.com 2>/dev/null | awk 'NR==1 {print $1}') || true
 current=""
 controld_current && current=1
 stray=$(links_with_dns)
@@ -177,7 +183,7 @@ fi
 echo "DNS: ControlD configured, but the check failed." >&2
 [[ -n $current ]] || echo "  current DNS server is not ControlD (DoT blocked?)" >&2
 if [[ -z $reachable ]]; then
-    echo "  controld.com does not resolve" >&2
+    echo "  verify.controld.com does not resolve (not ControlD, or DNS down)" >&2
 elif [[ -n $blocked && $blocked != "0.0.0.0" ]]; then
     echo "  test lookup returned $blocked (want 0.0.0.0 or NXDOMAIN)" >&2
 fi
