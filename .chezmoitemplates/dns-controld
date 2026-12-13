@@ -66,8 +66,9 @@ links_with_default_route() {
 
 # ControlD answering is not enough -- a resolver on any uplink could answer
 # first and never show up here. All three, or it is not healthy.
+# grep reads to the end: `-q` would exit early and fail the pipeline on SIGPIPE.
 controld_is_live() {
-    resolvectl status 2>/dev/null | grep -q 'Current DNS Server.*dns\.controld\.com' &&
+    resolvectl status 2>/dev/null | grep 'Current DNS Server.*dns\.controld\.com' >/dev/null &&
         [[ -z "$(links_with_dns)" ]] &&
         [[ -z "$(links_with_default_route)" ]]
 }
