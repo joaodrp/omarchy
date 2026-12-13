@@ -32,6 +32,7 @@ repo=(
     ruff                  # Python linter and formatter
     shellcheck            # shell script linter
     squashfs-tools        # unsquashfs reads AppImage icons for thumbnails
+    tcpdump               # packet captures for network diagnostics
     telegram-desktop      # native client, better integrated than the webapp
     usb_modeswitch        # flips the TP-Link TX20U Wi-Fi dongle out of CD-ROM mode
     wayvnc                # VNC over Tailscale; see wayvnc-tailnet.service
