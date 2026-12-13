@@ -43,12 +43,9 @@ if [ -z "$upstream" ]; then
     agent_secrets_ok() {
         local env_file="$HOME/.config/agent-secrets.env"
         [ -s "$env_file" ] || return 1
-        [ -n "$src" ] && [ -r "$src/.chezmoidata/mcp-servers.toml" ] || return 0
-        local key
-        while read -r key; do
-            [ -n "$key" ] || continue
-            grep -q "^${key}=" "$env_file" || return 1
-        done < <(awk '/^env[[:space:]]*=/ {
+        [ -n "$src" ] && [ -r "$src/.chezmoidata/mcp-servers.toml" ] || return 1
+        local key keys
+        keys=$(awk '/^env[[:space:]]*=/ {
             while (match($0, /[A-Z0-9_]+[[:space:]]*=/)) {
                 k = substr($0, RSTART, RLENGTH)
                 sub(/[[:space:]]*=.*/, "", k)
@@ -56,6 +53,10 @@ if [ -z "$upstream" ]; then
                 $0 = substr($0, RSTART + RLENGTH)
             }
         }' "$src/.chezmoidata/mcp-servers.toml")
+        [ -n "$keys" ] || return 1
+        for key in $keys; do
+            grep -q "^${key}=" "$env_file" || return 1
+        done
     }
     check "agent secrets materialized" "refresh-agent-secrets (1Password unlocked)" agent_secrets_ok
 
