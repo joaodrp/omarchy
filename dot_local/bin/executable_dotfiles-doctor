@@ -35,7 +35,9 @@ if [ -z "$upstream" ]; then
         bash -c 'out=$(chezmoi status --exclude=scripts 2>/dev/null) && [ -z "$out" ]'
 
     section "1Password (app: Settings > Developer)"
-    check "CLI integration" "turn on 'Integrate with 1Password CLI'" op account list
+    # `op account list` exits 0 with no accounts when the integration is off.
+    check "CLI integration" "turn on 'Integrate with 1Password CLI'" \
+        bash -c 'op account list --format=json | jq -e "length > 0"'
     check "SSH agent serving keys" "turn on 'Use the SSH agent'" \
         env SSH_AUTH_SOCK="$HOME/.1password/agent.sock" ssh-add -l
     agent_secrets_ok() {
