@@ -25,6 +25,9 @@ check() { # check <label> <fix> <cmd...>
     if "$@" >/dev/null 2>&1; then ok "$label"; else bad "$label" "$fix"; fi
 }
 
+# Agents run this from non-interactive shells, which lack mise's tool paths.
+PATH="$PATH:$HOME/.local/bin:$HOME/.local/share/mise/shims"
+
 src=$(chezmoi source-path 2>/dev/null)
 
 if [ -z "$upstream" ]; then
