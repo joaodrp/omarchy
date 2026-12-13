@@ -59,3 +59,10 @@ omarchy pkg aur add "${aur[@]}"
 if pacman -Si google-cloud-cli >/dev/null 2>&1; then
     omarchy pkg add google-cloud-cli
 fi
+
+# A listed package something else pulled in first stays marked as a dependency,
+# and `omarchy update` removes orphaned dependencies. No-op once converged.
+mapfile -t deps < <(pacman -Qdq "${repo[@]}" "${aur[@]}" google-cloud-cli 2>/dev/null)
+if (( ${#deps[@]} )); then
+    sudo pacman -D --asexplicit "${deps[@]}" >/dev/null
+fi
