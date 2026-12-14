@@ -87,10 +87,6 @@ if [ -z "$upstream" ]; then
         secret-tool lookup service unifly username home/api-key
     if command -v tailscale >/dev/null; then
         check "tailscale logged in" "sudo tailscale up --accept-routes" tailscale status
-        if [ -r /etc/tailscale-home-gateways ] && tailscale status >/dev/null 2>&1; then
-            check "tailscale accept-routes follows home" "chezmoi apply" \
-                /etc/NetworkManager/dispatcher.d/50-tailscale-home-routes --check
-        fi
     else
         bad "tailscale installed" "chezmoi apply"
     fi
