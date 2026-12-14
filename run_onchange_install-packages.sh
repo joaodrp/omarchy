@@ -49,6 +49,8 @@ aur=(
     wlrctl
     # things3; Things 3 to-dos through Things Cloud, read by the Things widget.
     things3-cloud
+    # SolidCraft, parametric 3D CAD; upstream's release binary.
+    solidcraft-bin
 )
 
 omarchy pkg add "${repo[@]}"
