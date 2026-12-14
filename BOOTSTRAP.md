@@ -70,6 +70,8 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    - Thunderbolt dock at LUKS: `auto`
    - ControlD profile to mirror tailnet names into: the profile the phones use,
      so they resolve tailnet hosts; blank to skip
+   - Home router MACs: laptops only, from `ip neigh` at home; Tailscale
+     accept-routes turns off while one is the gateway. Blank to skip
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -82,6 +84,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptString "ControlD resolver ID for this machine (endpoint's Show Resolvers screen; blank to leave DNS alone)=..." \
      --promptChoice "Authorize the Thunderbolt dock at the LUKS prompt (auto: only when the dock's keyboard needs it)=auto" \
      --promptString "ControlD profile to mirror tailnet names into after omarchy update (blank to skip)=..." \
+     --promptString "Home router MACs, comma-separated, for Tailscale accept-routes off at home (blank to skip)=..." \
      joaodrp/omarchy
    ```
 
