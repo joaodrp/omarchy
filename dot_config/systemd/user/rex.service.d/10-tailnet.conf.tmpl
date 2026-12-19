@@ -1,0 +1,8 @@
+{{ if and (hasKey . "rex") .rex -}}
+# Also serve on the tailnet, behind Tailscale Serve on 7297: tailscaled
+# terminates HTTPS with the node's ts.net certificate, which the apps require,
+# and passes on each caller's identity; Rex admits only the node owner.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/rex server run --log-format text --extra-listen tailnet-serve://%t/rex/serve.sock
+{{ end -}}

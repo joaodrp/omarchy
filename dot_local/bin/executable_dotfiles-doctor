@@ -166,6 +166,18 @@ if [ -z "$upstream" ]; then
             opt "TailRemote Direct mode is on (token-only, all interfaces)" "turn Direct Network off in the TailRemote window unless you need it"
         fi
     fi
+    if [ "$(chezmoi execute-template '{{ and (hasKey . "rex") .rex }}' 2>/dev/null)" = true ]; then
+        check "Rex server running" "systemctl --user restart rex.service; journalctl --user -u rex" \
+            systemctl --user is-active rex.service
+        rex_served() {
+            local dns
+            dns=$(tailscale status --json | jq -r '.Self.DNSName // empty | rtrimstr(".")')
+            [ -n "$dns" ] && tailscale serve status --json |
+                jq -e --arg t "unix:/run/user/$(id -u)/rex/serve.sock" --arg h "$dns:7297" \
+                    '.TCP["7297"].HTTPS and .Web[$h].Handlers["/"].Proxy == $t'
+        }
+        check "Rex served on the tailnet (:7297)" "chezmoi apply" rex_served
+    fi
 
     # Omarchy adds a new base package to fresh installs only. Skipped on purpose:
     # Chrome (Brave is the browser) and the Chinese-only input table and font.
@@ -275,6 +287,23 @@ if [ -n "$src" ]; then
     done <<'PINS'
 LewisOrton/tailremote run_onchange_after_install-tailremote.sh.tmpl
 PINS
+fi
+# Rex is pinned to a package in Superlogical's pacman repo, not a GitHub release.
+if [ -n "$src" ]; then
+    pin=$(sed -n 's/^VERSION=//p' "$src/run_onchange_after_install-rex.sh.tmpl" 2>/dev/null)
+    if [ -n "$pin" ]; then
+        if ! latest=$(curl -fsSL --proto '=https' --tlsv1.2 --max-time 20 \
+            https://pkgs.superlogical.com/rex/arch/stable/x86_64/rex.db 2>/dev/null |
+            bsdtar -xOf - --include='*/desc' 2>/dev/null | awk '/^%VERSION%/ { getline; print; exit }') ||
+            [ -z "$latest" ]; then
+            unk "rex: could not check the latest package" "check the network"
+        elif [ "$latest" = "$pin" ]; then
+            ok "rex pinned at its latest package ($pin)"
+        else
+            opt "rex: $latest released, pinned at $pin" \
+                "verify the package's .sig against Superlogical's key, then bump VERSION and SHA256 in run_onchange_after_install-rex.sh.tmpl"
+        fi
+    fi
 fi
 
 section "Tracked upstream issues (optional)"
