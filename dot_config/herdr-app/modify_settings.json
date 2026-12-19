@@ -1,0 +1,14 @@
+#!/bin/bash
+# Set my preferences on the settings the Herdr app writes, leaving the rest to
+# it. Idempotent.
+set -euo pipefail
+
+input=$(cat)
+[ -n "${input//[[:space:]]/}" ] || input='{}'
+
+# Change only a single JSON object; anything else passes through untouched.
+if out=$(jq -se 'if length == 1 and (.[0] | type) == "object" then .[0] | .pane_scrollbars = false else error end' <<<"$input" 2>/dev/null); then
+    printf '%s\n' "$out"
+else
+    printf '%s\n' "$input"
+fi
