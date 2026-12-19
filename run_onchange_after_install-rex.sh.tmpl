@@ -1,0 +1,37 @@
+#!/bin/bash
+{{ if and (hasKey . "rex") .rex -}}
+# Rex server, from the package in Superlogical's signed pacman repo, pinned
+# and checked against its SHA-256. Before a bump, verify the new package's
+# .sig against Superlogical's key E28636AC71905C6DDE40C1EDFAA6B80F641307A7;
+# `dotfiles-doctor --upstream` flags new versions.
+#
+# A restart ends every Rex session, so it happens only when this script or
+# the tailnet drop-in changes:
+# {{ include "dot_config/systemd/user/rex.service.d/10-tailnet.conf.tmpl" | sha256sum }}
+set -euo pipefail
+
+VERSION=1.0.1-1
+SHA256=a5cb5f6646e3958a55834bb870c94a2d8aca94717e89c97ac9dbd041cdeed0a1
+
+if [[ $(pacman -Q rex 2>/dev/null) != "rex $VERSION" ]]; then
+  dl=$(mktemp -d)
+  trap 'rm -rf "$dl"' EXIT
+  pkg=$dl/rex-$VERSION-x86_64.pkg.tar.zst
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 1 --retry-delay 5 -o "$pkg" \
+    "https://pkgs.superlogical.com/rex/arch/stable/x86_64/rex-$VERSION-x86_64.pkg.tar.zst"
+  # Verify and install a root-owned copy, so nothing can swap it in between.
+  stage=$(sudo mktemp -d)
+  trap 'rm -rf "$dl"; sudo rm -rf "$stage"' EXIT
+  sudo install -m 644 "$pkg" "$stage/"
+  pkg=$stage/${pkg##*/}
+  echo "$SHA256  $pkg" | sudo sha256sum -c --quiet
+  sudo pacman -U --noconfirm "$pkg"
+fi
+
+systemctl --user daemon-reload
+systemctl --user start rex.socket
+systemctl --user restart rex.service
+{{ else -}}
+# Not hosting Rex. Rendering this distinct body records the opt-out, so
+# opting back in re-runs the install and start.
+{{ end -}}

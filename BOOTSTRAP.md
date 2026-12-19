@@ -72,6 +72,8 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      so they resolve tailnet hosts; blank to skip
    - TailRemote host: `false` unless this machine should take remote desktop
      sessions from the tailnet
+   - Rex server: `true` to reach this machine's terminals from the Rex apps
+     over the tailnet
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -85,6 +87,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptChoice "Authorize the Thunderbolt dock at the LUKS prompt (auto: only when the dock's keyboard needs it)=auto" \
      --promptString "ControlD profile to mirror tailnet names into after omarchy update (blank to skip)=..." \
      --promptBool "Host TailRemote, remote desktop for tailnet devices on tcp:7443=false" \
+     --promptBool "Host a Rex server for your tailnet devices on tcp:7297=false" \
      joaodrp/omarchy
    ```
 
