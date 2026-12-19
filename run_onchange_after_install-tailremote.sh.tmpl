@@ -6,6 +6,9 @@
 #
 # There is no app-level login: any tailnet device the policy lets reach this
 # host on tcp:7443 (and WebRTC UDP, for the stream) gets the desktop.
+#
+# Restarts the host when the drop-in changes:
+# {{ include "dot_config/systemd/user/tailremote-host.service.d/10-no-serve.conf.tmpl" | sha256sum }}
 set -euo pipefail
 
 VERSION=2.3.1
@@ -33,9 +36,9 @@ if systemctl --user -q is-active graphical-session.target; then
   systemctl --user restart tailremote-host.service
 fi
 {{ else -}}
-# Not hosting TailRemote: stop a host left from an earlier opt-in; a clean
-# stop withdraws its Tailscale Serve rule. The package stays. Runs after the
-# enable link is removed, so the reload drops it from the session target.
+# Not hosting TailRemote: stop a host left from an earlier opt-in. The
+# package stays. Runs after the enable link is removed, so the reload drops it
+# from the session target.
 set -euo pipefail
 systemctl --user -q is-active tailremote-host.service || exit 0
 systemctl --user daemon-reload

@@ -1,0 +1,8 @@
+{{ if and (hasKey . "tailremote") .tailremote -}}
+# Leave Tailscale Serve to chezmoi, which publishes :7443 as root: once any
+# Serve rule targets a Unix socket (Rex's), tailscaled refuses Serve changes
+# from non-root callers, operator included.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/tailremote up --no-serve
+{{ end -}}
