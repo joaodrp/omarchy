@@ -1,0 +1,27 @@
+#!/bin/bash
+# Add my terminal herdr keys that Omarchy's Herdr app keymap leaves out, on
+# top of whatever keys.json holds; a missing file starts from Omarchy's. If
+# Omarchy rewrites the file, the next apply adds them back. Idempotent.
+set -euo pipefail
+
+input=$(cat)
+if [ -z "${input//[[:space:]]/}" ]; then
+    seed=/usr/share/omarchy/default/herdr-app/keys.json
+    [ -r "$seed" ] || exit 0
+    input=$(cat "$seed")
+fi
+
+# Merge only a single JSON object; anything else passes through untouched, so
+# a malformed file is never lost or duplicated.
+if out=$(jq -se 'if length == 1 and (.[0] | type) == "object" then .[0] | .global += {
+    "ctrl-alt-shift-left": "pane.resize:left",
+    "ctrl-alt-shift-down": "pane.resize:down",
+    "ctrl-alt-shift-up": "pane.resize:up",
+    "ctrl-alt-shift-right": "pane.resize:right",
+    "alt-shift-left": {"command": "tab.move", "args": {"by": -1}},
+    "alt-shift-right": {"command": "tab.move", "args": {"by": 1}}
+} else error end' <<<"$input" 2>/dev/null); then
+    printf '%s\n' "$out"
+else
+    printf '%s\n' "$input"
+fi
