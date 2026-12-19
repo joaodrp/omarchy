@@ -17,7 +17,12 @@ if [[ $(pacman -Q tailremote 2>/dev/null) != "tailremote $VERSION-1" ]]; then
   pkg=$dl/tailremote-x86_64.pkg.tar.zst
   curl -fsSL --proto '=https' --tlsv1.2 --retry 1 --retry-delay 5 -o "$pkg" \
     "https://github.com/LewisOrton/tailremote/releases/download/v$VERSION/tailremote-x86_64.pkg.tar.zst"
-  echo "$SHA256  $pkg" | sha256sum -c --quiet
+  # Verify and install a root-owned copy, so nothing can swap it in between.
+  stage=$(sudo mktemp -d)
+  trap 'rm -rf "$dl"; sudo rm -rf "$stage"' EXIT
+  sudo install -m 644 "$pkg" "$stage/"
+  pkg=$stage/${pkg##*/}
+  echo "$SHA256  $pkg" | sudo sha256sum -c --quiet
   sudo pacman -U --noconfirm "$pkg"
 fi
 
