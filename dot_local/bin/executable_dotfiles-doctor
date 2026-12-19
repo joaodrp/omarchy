@@ -158,9 +158,19 @@ if [ -z "$upstream" ]; then
     else
         opt "YubiKey not enrolled" "plug it in, omarchy-yubikey-enroll"
     fi
+    # tailnet_served <port> <target>: this node's Serve proxies <port>'s root to <target>.
+    tailnet_served() {
+        local dns
+        dns=$(tailscale status --json | jq -r '.Self.DNSName // empty | rtrimstr(".")')
+        [ -n "$dns" ] && tailscale serve status --json |
+            jq -e --arg p "$1" --arg t "$2" --arg h "$dns:$1" \
+                '.TCP[$p].HTTPS and .Web[$h].Handlers["/"].Proxy == $t' >/dev/null
+    }
     if [ "$(chezmoi execute-template '{{ and (hasKey . "tailremote") .tailremote }}' 2>/dev/null)" = true ]; then
         check "TailRemote host running" "systemctl --user restart tailremote-host.service; journalctl --user -u tailremote-host" \
             systemctl --user is-active tailremote-host.service
+        check "TailRemote served on the tailnet (:7443)" "chezmoi apply" \
+            tailnet_served 7443 http://127.0.0.1:7442
         # Direct mode adds a token-only listener on all interfaces, outside the tailnet policy.
         if jq -e '.directNetwork.enabled == true' "${XDG_CONFIG_HOME:-$HOME/.config}/tailremote/settings.json" >/dev/null 2>&1; then
             opt "TailRemote Direct mode is on (token-only, all interfaces)" "turn Direct Network off in the TailRemote window unless you need it"
@@ -169,14 +179,8 @@ if [ -z "$upstream" ]; then
     if [ "$(chezmoi execute-template '{{ and (hasKey . "rex") .rex }}' 2>/dev/null)" = true ]; then
         check "Rex server running" "systemctl --user restart rex.service; journalctl --user -u rex" \
             systemctl --user is-active rex.service
-        rex_served() {
-            local dns
-            dns=$(tailscale status --json | jq -r '.Self.DNSName // empty | rtrimstr(".")')
-            [ -n "$dns" ] && tailscale serve status --json |
-                jq -e --arg t "unix:/run/user/$(id -u)/rex/serve.sock" --arg h "$dns:7297" \
-                    '.TCP["7297"].HTTPS and .Web[$h].Handlers["/"].Proxy == $t'
-        }
-        check "Rex served on the tailnet (:7297)" "chezmoi apply" rex_served
+        check "Rex served on the tailnet (:7297)" "chezmoi apply" \
+            tailnet_served 7297 "unix:/run/user/$(id -u)/rex/serve.sock"
     fi
 
     # Omarchy adds a new base package to fresh installs only. Skipped on purpose:

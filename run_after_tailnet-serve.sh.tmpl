@@ -1,0 +1,46 @@
+#!/bin/bash
+# Keep the Tailscale Serve rules for Rex and TailRemote in step with their
+# opt-ins on every apply, so a failure here (Tailscale down or logged out) is
+# retried without restarting either. A rule is ours only if this node's port
+# proxies its root path to our target; a port serving anything else is left
+# alone. Serve changes need root once any rule targets a Unix socket.
+set -euo pipefail
+{{- if not (and (hasKey . "rex") .rex) }}
+
+# Not hosting Rex: stop a server left from an earlier opt-in, after its enable
+# links are gone. The package stays.
+systemctl --user daemon-reload
+if systemctl --user -q is-active rex.service rex.socket; then
+  systemctl --user stop rex.service rex.socket
+fi
+{{- end }}
+
+dns=$(tailscale status --json 2>/dev/null |
+  jq -r 'select(.BackendState == "Running") | .Self.DNSName // empty | rtrimstr(".")') || dns=""
+if [[ -z $dns ]] || ! serve=$(tailscale serve status --json 2>/dev/null); then
+{{- if or (and (hasKey . "rex") .rex) (and (hasKey . "tailremote") .tailremote) }}
+  echo "tailnet-serve: Tailscale is not up; the next apply reconciles Serve" >&2
+{{- end }}
+  exit 0
+fi
+
+# reconcile <port> <target> <want: true|false>
+reconcile() {
+  local port=$1 target=$2 want=$3 ours
+  ours=$(jq --arg p "$port" --arg t "$target" --arg h "$dns:$port" \
+    '.TCP[$p].HTTPS == true and .Web[$h].Handlers["/"].Proxy == $t' <<<"$serve")
+  if [[ $want == true && $ours != true ]]; then
+    # Foreground (`tailscale serve` without --bg) listeners live apart.
+    if jq -e --arg p "$port" '.TCP[$p] or any(.Foreground[]?; .TCP[$p])' <<<"$serve" >/dev/null; then
+      echo "tailnet-serve: :$port already serves something else; leaving it" >&2
+    else
+      sudo tailscale serve --bg --https="$port" "$target" >/dev/null
+    fi
+  elif [[ $want != true && $ours == true ]]; then
+    sudo tailscale serve --https="$port" --set-path=/ off >/dev/null
+  fi
+}
+
+# HTTPS 7297 is the Rex apps' fallback after 443, so a bare host name works.
+reconcile 7297 "unix:/run/user/$(id -u)/rex/serve.sock" {{ and (hasKey . "rex") .rex }}
+reconcile 7443 http://127.0.0.1:7442 {{ and (hasKey . "tailremote") .tailremote }}
