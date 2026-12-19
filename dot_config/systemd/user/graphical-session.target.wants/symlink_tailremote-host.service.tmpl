@@ -1,0 +1,3 @@
+{{ if and (hasKey . "tailremote") .tailremote -}}
+/usr/lib/systemd/user/tailremote-host.service
+{{ end -}}

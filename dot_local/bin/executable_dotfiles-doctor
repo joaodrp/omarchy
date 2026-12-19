@@ -158,6 +158,14 @@ if [ -z "$upstream" ]; then
     else
         opt "YubiKey not enrolled" "plug it in, omarchy-yubikey-enroll"
     fi
+    if [ "$(chezmoi execute-template '{{ and (hasKey . "tailremote") .tailremote }}' 2>/dev/null)" = true ]; then
+        check "TailRemote host running" "systemctl --user restart tailremote-host.service; journalctl --user -u tailremote-host" \
+            systemctl --user is-active tailremote-host.service
+        # Direct mode adds a token-only listener on all interfaces, outside the tailnet policy.
+        if jq -e '.directNetwork.enabled == true' "${XDG_CONFIG_HOME:-$HOME/.config}/tailremote/settings.json" >/dev/null 2>&1; then
+            opt "TailRemote Direct mode is on (token-only, all interfaces)" "turn Direct Network off in the TailRemote window unless you need it"
+        fi
+    fi
 
     # Omarchy adds a new base package to fresh installs only. Skipped on purpose:
     # Chrome (Brave is the browser) and the Chinese-only input table and font.
@@ -249,6 +257,24 @@ sed -nE 's|^package = "(.+)@([0-9][^"@]*)"$|npm:\1 \2 .chezmoidata/mcp-servers.t
                 "review the release for security and compatibility, then bump the pin in $file"
         fi
     done
+fi
+# Release packages pinned by VERSION= in their install script.
+if [ -n "$src" ]; then
+    while read -r repo file; do
+        pin=$(sed -n 's/^VERSION=//p' "$src/$file" 2>/dev/null)
+        [ -n "$pin" ] || continue
+        if ! latest=$(timeout 20 gh api "repos/$repo/releases/latest" --jq '.tag_name | ltrimstr("v")' 2>/dev/null) ||
+            [ -z "$latest" ]; then
+            unk "$repo: could not check the latest release" "gh auth status; check the network"
+        elif [ "$latest" = "$pin" ]; then
+            ok "$repo pinned at its latest release ($pin)"
+        else
+            opt "$repo: $latest released, pinned at $pin" \
+                "review https://github.com/$repo/compare/v$pin...v$latest for security and compatibility, then bump VERSION and SHA256 in $file"
+        fi
+    done <<'PINS'
+LewisOrton/tailremote run_onchange_after_install-tailremote.sh.tmpl
+PINS
 fi
 
 section "Tracked upstream issues (optional)"

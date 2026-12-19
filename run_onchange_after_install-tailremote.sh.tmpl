@@ -1,0 +1,38 @@
+#!/bin/bash
+{{ if and (hasKey . "tailremote") .tailremote -}}
+# TailRemote, browser remote desktop over Tailscale Serve, from upstream's
+# Arch package: the AUR's is a third party's. Pinned and checked against its
+# SHA-256; `dotfiles-doctor --upstream` flags new releases.
+#
+# There is no app-level login: any tailnet device the policy lets reach this
+# host on tcp:7443 (and WebRTC UDP, for the stream) gets the desktop.
+set -euo pipefail
+
+VERSION=2.3.1
+SHA256=8b7516acdf999e3bc3b0bc1aab8341b60e2678454341b31b8b2a3a08e94a8ee5
+
+if [[ $(pacman -Q tailremote 2>/dev/null) != "tailremote $VERSION-1" ]]; then
+  dl=$(mktemp -d)
+  trap 'rm -rf "$dl"' EXIT
+  pkg=$dl/tailremote-x86_64.pkg.tar.zst
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 1 --retry-delay 5 -o "$pkg" \
+    "https://github.com/LewisOrton/tailremote/releases/download/v$VERSION/tailremote-x86_64.pkg.tar.zst"
+  echo "$SHA256  $pkg" | sha256sum -c --quiet
+  sudo pacman -U --noconfirm "$pkg"
+fi
+
+# (Re)start it in a running session; otherwise the session target starts it
+# at the next login. Upstream's own [Install] names a target Omarchy lacks.
+systemctl --user daemon-reload
+if systemctl --user -q is-active graphical-session.target; then
+  systemctl --user restart tailremote-host.service
+fi
+{{ else -}}
+# Not hosting TailRemote: stop a host left from an earlier opt-in; a clean
+# stop withdraws its Tailscale Serve rule. The package stays. Runs after the
+# enable link is removed, so the reload drops it from the session target.
+set -euo pipefail
+systemctl --user -q is-active tailremote-host.service || exit 0
+systemctl --user daemon-reload
+systemctl --user stop tailremote-host.service
+{{ end -}}
