@@ -1,0 +1,21 @@
+{{ if and (hasKey . "rex") .rex -}}
+#!/bin/bash
+# Antigravity SessionStart hook adapter for Rex: wraps `rex __internal
+# session-start` plain-text output into Antigravity's injectSteps JSON contract.
+# Fast no-op outside a Rex terminal (REX_BLOCK unset). Re-verify on Rex bumps.
+set -euo pipefail
+
+if [[ -z ${REX_BLOCK:-} ]] || ! command -v rex >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+  printf '{}\n'
+  exit 0
+fi
+
+# Pass an empty JSON object on stdin so Rex does not parse Antigravity's
+# camelCase hook payload; time out before hooks.json's 5s limit and fail open.
+if ! out=$(printf '{}' | rex __internal session-start --timeout 3s --feature-session-naming=false --autostart=false 2>/dev/null) || [[ -z $out ]]; then
+  printf '{}\n'
+  exit 0
+fi
+
+jq -cn --arg msg "$out" '{injectSteps: [{systemMessage: {systemMessage: $msg}}]}'
+{{ end -}}
