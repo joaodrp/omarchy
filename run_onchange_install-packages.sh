@@ -35,6 +35,7 @@ repo=(
     squashfs-tools        # unsquashfs reads AppImage icons for thumbnails
     tcpdump               # packet captures for network diagnostics
     telegram-desktop      # native client, better integrated than the webapp
+    ttf-dejavu            # fallback monospace and Unicode symbol font family
     usb_modeswitch        # flips the TP-Link TX20U Wi-Fi dongle out of CD-ROM mode
     wayvnc                # VNC over Tailscale; see wayvnc-tailnet.service
     pam-u2f yubikey-manager   # YubiKey Bio unlock via polkit/PAM
