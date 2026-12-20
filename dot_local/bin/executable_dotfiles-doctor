@@ -182,6 +182,10 @@ if [ -z "$upstream" ]; then
         check "Rex served on the tailnet (:7297)" "chezmoi apply" \
             tailnet_served 7297 "unix:/run/user/$(id -u)/rex/serve.sock"
     fi
+    if [ "$(chezmoi execute-template '{{ and (hasKey . "wake_on_lan") .wake_on_lan }}' 2>/dev/null)" = true ]; then
+        check "Wake-on-LAN configured in NetworkManager" "chezmoi apply" \
+            grep -q '^ethernet\.wake-on-lan=64$' /etc/NetworkManager/conf.d/10-wake-on-lan.conf
+    fi
 
     # Omarchy adds a new base package to fresh installs only. Skipped on purpose:
     # Chrome (Brave is the browser) and the Chinese-only input table and font.

@@ -1,0 +1,35 @@
+#!/bin/bash
+{{ if and (hasKey . "wake_on_lan") .wake_on_lan -}}
+# Enable Wake-on-LAN (magic packet) as the default for wired Ethernet profiles
+# whose wake-on-lan setting is `default`. Hardware- and NIC-agnostic.
+set -euo pipefail
+
+{{ template "install-root-file.sh" }}
+
+CONF=/etc/NetworkManager/conf.d/10-wake-on-lan.conf
+# NetworkManager.conf requires the numeric bitmask: 64 (0x40) = magic packet.
+CONF_CONTENT='[connection]
+ethernet.wake-on-lan=64'
+
+reload_ethernet() {
+    systemctl -q is-active NetworkManager || return 0
+    sudo nmcli general reload conf
+    local dev type state
+    while IFS=: read -r dev type state; do
+        [ "$type" = ethernet ] && [ "$state" = connected ] || continue
+        sudo nmcli device reapply "$dev" || true
+    done < <(nmcli -t -f DEVICE,TYPE,STATE device status)
+}
+
+install_root_file "$CONF" 644 "$CONF_CONTENT" reload_ethernet
+{{ else -}}
+# Wake-on-LAN disabled. Rendering this distinct body records the opt-out, so
+# opting back in re-runs the install.
+set -euo pipefail
+
+CONF=/etc/NetworkManager/conf.d/10-wake-on-lan.conf
+[ -f "$CONF" ] || exit 0
+
+sudo rm -f "$CONF"
+systemctl -q is-active NetworkManager && sudo nmcli general reload conf || true
+{{ end -}}
