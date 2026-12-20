@@ -1,0 +1,14 @@
+#!/bin/bash
+# Reload and restart obsidian-sync.service when its unit file or mise tool pins
+# change, if Obsidian Sync has been logged in and linked locally.
+# {{ include "dot_config/systemd/user/obsidian-sync.service" | sha256sum }}
+# {{ include "dot_config/mise/config.toml" | sha256sum }}
+set -euo pipefail
+
+systemctl --user show-environment >/dev/null 2>&1 || exit 0
+systemctl --user daemon-reload
+ob_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian-headless"
+if [ -s "$ob_cfg/auth_token" ] && [ -d "$HOME/Obsidian/Personal" ] &&
+    [ -n "$(find "$ob_cfg/sync" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
+    systemctl --user restart obsidian-sync.service
+fi

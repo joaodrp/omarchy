@@ -1,0 +1,67 @@
+#!/bin/bash
+# Reconcile headless Obsidian Sync settings for ~/Obsidian/Personal and ensure
+# obsidian-sync.service is running once `ob login` and `ob sync-setup` are done.
+# Leaves excludedFolders unmanaged so per-host folder exclusions persist.
+set -euo pipefail
+
+OB="$HOME/.local/share/mise/shims/ob"
+[[ -x $OB ]] || exit 0
+command -v jq >/dev/null 2>&1 || exit 0
+systemctl --user show-environment >/dev/null 2>&1 || exit 0
+
+ob_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian-headless"
+vault="$HOME/Obsidian/Personal"
+[ -s "$ob_cfg/auth_token" ] && [ -d "$vault" ] &&
+    [ -n "$(find "$ob_cfg/sync" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ] || exit 0
+
+current=$("$OB" sync-config --path "$vault" --json 2>/dev/null || true)
+[ -n "$current" ] && jq -e '.vaultId != null' >/dev/null 2>&1 <<<"$current" || exit 0
+
+host={{ index . "hostname" | default "" | quote }}
+[ -n "$host" ] || host=$(hostname -s 2>/dev/null || true)
+host=${host:-omarchy}
+changed=0
+if ! jq -e --arg host "$host" '
+    .syncMode == "bidirectional" and
+    .conflictStrategy == "merge" and
+    .deviceName == $host and
+    ((.configs // []) | sort) == [
+        "app",
+        "appearance",
+        "appearance-data",
+        "community-plugin",
+        "community-plugin-data",
+        "core-plugin",
+        "core-plugin-data",
+        "hotkey"
+    ] and
+    ((.fileTypes // []) | sort) == ["audio", "image", "pdf", "unsupported", "video"]
+' >/dev/null 2>&1 <<<"$current"; then
+    was_active=0
+    if systemctl --user is-active --quiet obsidian-sync.service 2>/dev/null; then
+        was_active=1
+        systemctl --user stop obsidian-sync.service 2>/dev/null || true
+    fi
+    restore_service() {
+        if ((was_active)); then
+            systemctl --user start obsidian-sync.service 2>/dev/null || true
+        fi
+    }
+    trap restore_service EXIT
+    "$OB" sync-config --path "$vault" \
+        --configs "app,appearance,appearance-data,hotkey,core-plugin,core-plugin-data,community-plugin,community-plugin-data" \
+        --file-types "image,audio,video,pdf,unsupported" \
+        --mode bidirectional \
+        --conflict-strategy merge \
+        --device-name "$host" >/dev/null
+    trap - EXIT
+    changed=1
+fi
+
+if ((changed)); then
+    systemctl --user daemon-reload
+    systemctl --user restart obsidian-sync.service
+elif ! systemctl --user is-active --quiet obsidian-sync.service 2>/dev/null; then
+    systemctl --user daemon-reload
+    systemctl --user start obsidian-sync.service
+fi
