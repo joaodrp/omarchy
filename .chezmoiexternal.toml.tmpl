@@ -51,6 +51,34 @@
 
 {{ end -}}
 
+{{ if and (hasKey . "rex") .rex -}}
+{{/* Rex plugins for agy and OpenCode; lists and pin rationale are in
+     .chezmoidata/agy-plugins.toml and .chezmoidata/opencode-plugins.toml. */ -}}
+
+{{ range $name, $p := .agy_plugins -}}
+[{{ printf ".gemini/config/plugins/%s" $name | quote }}]
+    type = "archive"
+    url = "https://github.com/{{ $p.repo }}/archive/{{ $p.commit }}.tar.gz"
+    exact = true
+    stripComponents = 1
+{{- with $p.include }}
+    include = {{ . | toJson }}
+{{- end }}
+
+{{ end -}}
+{{ range $name, $p := .opencode_plugins -}}
+[{{ printf ".config/opencode/plugins/%s" $name | quote }}]
+    type = "archive"
+    url = "https://github.com/{{ $p.repo }}/archive/{{ $p.commit }}.tar.gz"
+    exact = true
+    stripComponents = 1
+{{- with $p.include }}
+    include = {{ . | toJson }}
+{{- end }}
+
+{{ end -}}
+{{ end -}}
+
 {{/* The Stocks bar widget, pinned to its v1.2.2 release commit. */ -}}
 [".config/omarchy/plugins/io.github.alvmarrod.stocks"]
     type = "archive"

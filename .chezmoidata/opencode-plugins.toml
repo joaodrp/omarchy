@@ -1,0 +1,15 @@
+# OpenCode plugins, installed into ~/.config/opencode/plugins/<name>
+# (discovered automatically by OpenCode 2). Each pins the commit to fetch:
+# plugins execute unsandboxed inside OpenCode, so an update is a reviewed
+# one-line bump. Removing one also needs its path in .chezmoiremove.
+
+# REVERT once anomalyco/opencode#66462 is fixed upstream.
+[opencode_plugins.opencode-osc7577]
+repo = "oriori1703/opencode-osc7577"
+commit = "84024f807f1c83b512de50f763b16bd32bbbe736"
+include = ["*/package.json", "*/src/**", "*/LICENSE"]
+
+[opencode_plugins.opencode-rex-status]
+repo = "martinmiglio/opencode-rex-status"
+commit = "43f3f37bd621980aadc31ad517b772ec689cc3c1"
+include = ["*/package.json", "*/rex-status.mjs", "*/LICENSE"]

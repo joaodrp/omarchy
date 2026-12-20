@@ -190,6 +190,10 @@ if [ -z "$upstream" ]; then
             bash -c 's=$(rex skill status --json 2>/dev/null) || exit 1; if jq -e '\''[.harnesses[] | select(.detected) | .items[].state] | length > 0'\'' <<<"$s" >/dev/null; then jq -e '\''[.harnesses[] | select(.detected) | .items[].state] | all(. == "current" or . == "unsupported")'\'' <<<"$s" >/dev/null; else [ -f "$HOME/.agents/skills/rex/SKILL.md" ]; fi'
         check "Rex SessionStart hook configured for Antigravity" "chezmoi apply" \
             bash -c '[ -x "$HOME/.local/bin/rex-agy-session-start" ] && jq -e '\''.rex.enabled != false and .rex.SessionStart[0].command == "~/.local/bin/rex-agy-session-start"'\'' "$HOME/.gemini/config/hooks.json" >/dev/null 2>&1'
+        check "Rex config valid (init.lua)" "rex config check" \
+            bash -c 'rex config check --json 2>/dev/null | jq -e ".exists and (.diagnostics | length == 0)"'
+        check "Rex plugins installed for agy and OpenCode" "chezmoi apply" \
+            bash -c '[ -f "$HOME/.gemini/config/plugins/rex-resume/plugin.json" ] && [ -f "$HOME/.config/opencode/plugins/opencode-osc7577/package.json" ] && [ -f "$HOME/.config/opencode/plugins/opencode-rex-status/package.json" ] && [ -f "$HOME/.config/opencode/plugins/rex-session-start.js" ]'
     fi
     if [ "$(chezmoi execute-template '{{ and (hasKey . "wake_on_lan") .wake_on_lan }}' 2>/dev/null)" = true ]; then
         check "Wake-on-LAN configured in NetworkManager" "chezmoi apply" \
@@ -287,8 +291,9 @@ PY
 fi
 
 section "Pinned repos (optional)"
-# Third-party shell plugins, agent skills, speaker-tuning converter, ghealth, and
-# mise git sources are pinned to a commit; flag the ones whose upstream default branch moved on.
+# Third-party shell plugins, agent skills, agy/OpenCode plugins, speaker-tuning
+# converter, ghealth, and mise git sources are pinned to a commit; flag the ones
+# whose upstream default branch moved on.
 if [ -n "$src" ]; then
 {
     awk '/^\["\.config\/omarchy\/plugins\// { p = 1; next }
@@ -298,7 +303,9 @@ if [ -n "$src" ]; then
          }' "$src/.chezmoiexternal.toml.tmpl" 2>/dev/null
     awk -F'"' '/^repo = / { r = $2 }
          /^commit = "[0-9a-f]{40}"/ && r != "" { print r, $2; r = "" }' \
-        "$src/.chezmoidata/agent-skills.toml" 2>/dev/null
+        "$src/.chezmoidata/agent-skills.toml" \
+        "$src/.chezmoidata/agy-plugins.toml" \
+        "$src/.chezmoidata/opencode-plugins.toml" 2>/dev/null
     awk -F'"' '/^converter = / { r = $2 }
          /^converter_commit = "[0-9a-f]{40}"/ && r != "" { print r, $2; r = "" }' \
         "$src/.chezmoidata/speaker-tuning.toml" 2>/dev/null
