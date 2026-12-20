@@ -68,8 +68,8 @@ fi
 
 # Set only repo-owned keys, and only when the typed value in config.yaml differs,
 # so a converged apply neither rewrites config.yaml nor restarts the gateway.
-# The assistant-vision chat template rejects reasoning_effort "medium" (HTTP 400),
-# accepting only low, high, and max.
+# The assistant / mistral5-nano shared chat template rejects reasoning_effort
+# "medium" (HTTP 400), accepting only low, high, and max.
 desired_json=$(cat <<'JSON'
 {
   "terminal.backend": "local",
@@ -81,12 +81,15 @@ desired_json=$(cat <<'JSON'
   "webapp.port": 9120{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }},
   "providers.pgx.api": {{ .pgx_llm_url | toJson }},
   "providers.pgx.key_env": "PGX_LLM_API_KEY",
-  "providers.pgx.default_model": "assistant-vision",
+  "providers.pgx.default_model": "assistant",
   "providers.pgx.context_length": 262144,
   "providers.pgx.transport": "chat_completions",
-  "providers.pgx.models.assistant-vision.reasoning_efforts": ["low", "high", "max"],
+  "providers.pgx.models.assistant.reasoning_efforts": ["low", "high", "max"],
+  "providers.pgx.models.assistant.supports_vision": true,
+  "providers.pgx.models.mistral5-nano.reasoning_efforts": ["low", "high", "max"],
+  "providers.pgx.models.mistral5-nano.supports_vision": true,
   "model.provider": "custom:pgx",
-  "model.default": "assistant-vision",
+  "model.default": "assistant",
   "model.supports_vision": true{{ end }}
 }
 JSON
