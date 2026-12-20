@@ -260,6 +260,19 @@ PY
             fi
         fi
     fi
+    ob_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian-headless"
+    if [ -s "$ob_cfg/auth_token" ]; then
+        check "Obsidian Sync token (chmod 600)" "chmod 600 $ob_cfg/auth_token" \
+            bash -c '[ "$(stat -c %a "$1" 2>/dev/null)" = 600 ]' _ "$ob_cfg/auth_token"
+    fi
+    if [ -s "$ob_cfg/auth_token" ] && [ -d "$HOME/Obsidian/Personal" ] &&
+        [ -n "$(find "$ob_cfg/sync" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]; then
+        check "Obsidian headless sync active" "chezmoi apply" \
+            systemctl --user is-active --quiet obsidian-sync.service
+    else
+        opt "Obsidian Sync not configured" \
+            "disconnect Obsidian Desktop Sync first, then: ob login && ob sync-setup --vault Personal --path ~/Obsidian/Personal, then chezmoi apply"
+    fi
 
     # Omarchy adds a new base package to fresh installs only. Skipped on purpose:
     # Chrome (Brave is the browser) and the Chinese-only input table and font.

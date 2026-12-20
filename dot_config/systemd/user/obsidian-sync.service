@@ -1,0 +1,16 @@
+[Unit]
+Description=Continuous Obsidian Sync (headless) for ~/Obsidian/Personal
+ConditionFileNotEmpty=%E/obsidian-headless/auth_token
+ConditionDirectoryNotEmpty=%E/obsidian-headless/sync
+ConditionPathIsDirectory=%h/Obsidian/Personal
+
+[Service]
+Type=simple
+ExecStart=%h/.local/share/mise/shims/ob sync --path %h/Obsidian/Personal --continuous
+Restart=on-failure
+RestartSec=15
+RestartSteps=5
+RestartMaxDelaySec=300
+
+[Install]
+WantedBy=default.target

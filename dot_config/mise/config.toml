@@ -21,6 +21,8 @@ node = "lts"
 # Pinned: third-party and privileged; bump after reviewing the release.
 "npm:agent-browser" = "0.45.0"
 "npm:defuddle" = "latest"
+# Pinned (holds Obsidian Sync credentials); official obsidianmd/obsidian-headless CLI.
+"npm:obsidian-headless" = { version = "0.0.14", allow_builds = ["better-sqlite3"] }
 "npm:pnpm" = "latest"
 # Pinned: third-party and privileged; bump after reviewing the release.
 "pipx:hypruse" = "0.16.1"

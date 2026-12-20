@@ -158,3 +158,17 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
   5. Confirm the tailnet ACL allows only your own devices to reach `:443`.
   6. Changing `hermes_url` later requires removing
      `~/.local/share/applications/Hermes Web.desktop` before `chezmoi apply`.
+- Obsidian headless sync (optional): keeps `~/Obsidian/Personal` synced continuously
+  even when the desktop app is closed (the app stays installed as a local editor).
+  Never run both Obsidian Desktop Sync and Headless Sync on the same vault/device.
+  1. In Obsidian Desktop, disconnect the remote vault:
+     *Settings -> Sync -> Remote vault -> Disconnect* (keep the Sync core plugin
+     enabled so other devices are unaffected).
+  2. Link the vault headlessly:
+     ```bash
+     ob login
+     ob sync-setup --vault "Personal" --path ~/Obsidian/Personal
+     ```
+  3. Run `chezmoi apply` (configures bidirectional merge with full desktop configs
+     and attachments, and starts `obsidian-sync.service`). Check:
+     `systemctl --user is-active obsidian-sync.service`.
