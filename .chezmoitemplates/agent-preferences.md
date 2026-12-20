@@ -93,7 +93,7 @@ In a codebase with a test suite:
 - **Context7 MCP** (`resolve-library-id`, `query-docs`) - Current library/framework/SDK/API docs. Use for any library question, even ones you think you know: training data goes stale on API details. Prefer it over web search.
 - **`bx` CLI** (Brave Search) - Web search, current events, quick facts, grounding: `bx "query"`. Use it instead of your own web search tools.
 - **`defuddle` CLI** - Read a web page's main content as Markdown: `defuddle parse <url> --md`. Use it for any web page; fetch raw files and JSON APIs directly instead.
-- **`agent-browser` CLI** - Browser automation and web testing; prefer it over any built-in browser tools. Also the fallback for JS-heavy or authenticated pages that `defuddle` cannot read.
+- **`agent-browser` CLI** - Browser automation and web testing; prefer it over any built-in browser tools. Also the fallback for JS-heavy or authenticated pages that `defuddle` cannot read. Pass `--profile ~/.agent-browser/profile` when a task needs an existing login; keep unauthenticated browsing on the default isolated profile.
 - **hypruse MCP** - Desktop apps on Hyprland: read and operate windows through the accessibility tree, on the agent's own workspaces. Use agent-browser for web pages instead.
 - **`bx-research` CLI** - Deep research on complex topics requiring synthesis from multiple sources: `bx-research "topic"`; allow it up to 5 minutes. Use it instead of the `bx` skill's `bx answers`, whose default key covers search only.
 - **Inspecting a repo** - Clone it into a temp directory (`git clone --depth 1 <url> "$(mktemp -d)"`) and read it locally, rather than fetching files one at a time from the web or API.
