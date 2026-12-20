@@ -1,7 +1,9 @@
 #!/bin/bash
-# Reconcile headless Obsidian Sync settings for ~/Obsidian/Personal and ensure
-# obsidian-sync.service is running once `ob login` and `ob sync-setup` are done.
-# Leaves excludedFolders unmanaged so per-host folder exclusions persist.
+# Log in to Obsidian Headless Sync and link ~/Obsidian/Personal from 1Password
+# (`op://Private/Obsidian`), then reconcile sync settings and ensure
+# obsidian-sync.service is running. Non-fatal when 1Password is locked; retries
+# on the next apply. Leaves excludedFolders unmanaged so per-host exclusions
+# persist.
 set -euo pipefail
 
 OB="$HOME/.local/share/mise/shims/ob"
@@ -11,15 +13,164 @@ systemctl --user show-environment >/dev/null 2>&1 || exit 0
 
 ob_cfg="${XDG_CONFIG_HOME:-$HOME/.config}/obsidian-headless"
 vault="$HOME/Obsidian/Personal"
-[ -s "$ob_cfg/auth_token" ] && [ -d "$vault" ] &&
-    [ -n "$(find "$ob_cfg/sync" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ] || exit 0
-
-current=$("$OB" sync-config --path "$vault" --json 2>/dev/null || true)
-[ -n "$current" ] && jq -e '.vaultId != null' >/dev/null 2>&1 <<<"$current" || exit 0
-
 host={{ index . "hostname" | default "" | quote }}
 [ -n "$host" ] || host=$(hostname -s 2>/dev/null || true)
 host=${host:-omarchy}
+
+# Phase A: log in if no auth token is present.
+if [ ! -s "$ob_cfg/auth_token" ]; then
+    command -v op >/dev/null 2>&1 || { echo "obsidian-sync: op not found; skipping login" >&2; exit 0; }
+    email=$(op read "op://Private/Obsidian/username" 2>/dev/null || true)
+    password=$(op read "op://Private/Obsidian/password" 2>/dev/null || true)
+    if [[ -z $email || -z $password ]]; then
+        echo "obsidian-sync: not logged in (1Password locked?); retrying next apply" >&2
+        exit 0
+    fi
+    mfa=$(op read "op://Private/Obsidian/Security/one-time password?attribute=otp" 2>/dev/null || true)
+    # Drive `ob login` over a PTY so password and TOTP stay out of argv, and
+    # strip them from the child environment before exec.
+    rc=0
+    (
+        umask 077
+        OB_BIN=$OB OB_EMAIL=$email OB_PASS=$password OB_MFA=$mfa python3 - <<'PY'
+import errno, os, pty, select, signal, subprocess, sys, time
+
+ob_bin = os.environ.pop("OB_BIN")
+email = os.environ.pop("OB_EMAIL")
+password = os.environ.pop("OB_PASS")
+mfa = os.environ.pop("OB_MFA", "")
+child_env = dict(os.environ)
+
+def write_all(fd, data):
+    view = memoryview(data)
+    while view:
+        written = os.write(fd, view)
+        view = view[written:]
+
+def stop_group(proc):
+    if proc.poll() is not None:
+        return
+    try:
+        os.killpg(proc.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        proc.wait(timeout=5)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        return
+    proc.wait(timeout=5)
+
+master, slave = pty.openpty()
+proc = None
+exit_code = None
+try:
+    proc = subprocess.Popen(
+        [ob_bin, "login", "--email", email],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        env=child_env,
+        start_new_session=True,
+        close_fds=True,
+    )
+    os.close(slave)
+    slave = -1
+
+    buf = b""
+    sent_pass = False
+    sent_mfa = False
+    deadline = time.monotonic() + 30.0
+    while time.monotonic() < deadline:
+        ready, _, _ = select.select([master], [], [], 0.25)
+        if ready:
+            try:
+                chunk = os.read(master, 4096)
+            except OSError as exc:
+                if exc.errno == errno.EIO:
+                    break
+                raise
+            if not chunk:
+                break
+            buf = (buf + chunk)[-1024:]
+            if not sent_pass and b"Password: " in buf:
+                write_all(master, password.encode("utf-8") + b"\r")
+                sent_pass = True
+                buf = b""
+            elif not sent_mfa and b"2FA code: " in buf:
+                if not mfa:
+                    exit_code = 2
+                    break
+                write_all(master, mfa.encode("utf-8") + b"\r")
+                sent_mfa = True
+                buf = b""
+        elif proc.poll() is not None:
+            break
+    else:
+        exit_code = 3
+finally:
+    if slave >= 0:
+        os.close(slave)
+    os.close(master)
+    if proc is not None:
+        if exit_code is not None:
+            stop_group(proc)
+        else:
+            try:
+                exit_code = proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                stop_group(proc)
+                exit_code = 3
+
+sys.exit(exit_code if exit_code is not None else 1)
+PY
+    ) || rc=$?
+    if ((rc != 0)); then
+        case $rc in
+        2) echo "obsidian-sync: ob login requested 2FA but OTP could not be read from 1Password; retrying next apply" >&2 ;;
+        3) echo "obsidian-sync: ob login timed out; retrying next apply" >&2 ;;
+        *) echo "obsidian-sync: ob login failed (exit $rc); retrying next apply" >&2 ;;
+        esac
+        exit 0
+    fi
+fi
+
+if [ -s "$ob_cfg/auth_token" ] && [ "$(stat -c %a "$ob_cfg/auth_token")" != 600 ]; then
+    chmod 600 "$ob_cfg/auth_token"
+fi
+
+# Phase B: link ~/Obsidian/Personal if not yet configured.
+current=$("$OB" sync-config --path "$vault" --json 2>/dev/null || true)
+if ! { [ -n "$current" ] && jq -e '.vaultId != null' >/dev/null 2>&1 <<<"$current"; }; then
+    if grep -qsF "\"vaultPath\": \"$vault\"" "$ob_cfg"/sync/*/config.json; then
+        echo "obsidian-sync: could not read existing sync config for $vault; skipping sync-setup" >&2
+        exit 0
+    fi
+    command -v op >/dev/null 2>&1 || { echo "obsidian-sync: op not found; skipping sync-setup" >&2; exit 0; }
+    enc_pw=$(op read "op://Private/Obsidian/Security/Vault encryption password" 2>/dev/null || true)
+    if [[ -z $enc_pw ]]; then
+        echo "obsidian-sync: cannot read Vault encryption password (1Password locked?); retrying next apply" >&2
+        exit 0
+    fi
+    mkdir -p "$vault"
+    if ! (
+        umask 077
+        printf '%s' "$enc_pw" | "$OB" sync-setup --vault "Personal" --path "$vault" --device-name "$host" >/dev/null 2>&1
+    ); then
+        echo "obsidian-sync: ob sync-setup failed; retrying next apply" >&2
+        exit 0
+    fi
+    current=$("$OB" sync-config --path "$vault" --json 2>/dev/null || true)
+fi
+
+[ -n "$current" ] && jq -e '.vaultId != null' >/dev/null 2>&1 <<<"$current" || exit 0
+[ -n "$(find "$ob_cfg/sync" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ] || exit 0
+
+# Phase C: reconcile sync settings and ensure the user unit is running.
 changed=0
 if ! jq -e --arg host "$host" '
     .syncMode == "bidirectional" and

@@ -36,9 +36,10 @@ everything that chezmoi cannot vendor; loop until it exits 0.
    The apply reads secrets by `op://` reference, so they must already exist:
    the Perplexity and Context7 API keys, the Brave Search and Answers API keys,
    the Readwise access token, the Things Cloud login, the UniFi controller URL
-   and API key, and the Control D API token that logs `cdctl` in for the bar
-   widget. Gateway machines also read `op://DGX/llm-api-hermes/credential`
-   for Hermes.
+   and API key, the Control D API token that logs `cdctl` in for the bar
+   widget, and the Obsidian login (email, password, TOTP, and *Vault encryption
+   password* in `Private/Obsidian`) for headless Sync. Gateway machines also read
+   `op://DGX/llm-api-hermes/credential` for Hermes.
 
    Check: `op account list` lists the account; `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -l` lists keys.
 
@@ -158,17 +159,14 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
   5. Confirm the tailnet ACL allows only your own devices to reach `:443`.
   6. Changing `hermes_url` later requires removing
      `~/.local/share/applications/Hermes Web.desktop` before `chezmoi apply`.
-- Obsidian headless sync (optional): keeps `~/Obsidian/Personal` synced continuously
-  even when the desktop app is closed (the app stays installed as a local editor).
-  Never run both Obsidian Desktop Sync and Headless Sync on the same vault/device.
-  1. In Obsidian Desktop, disconnect the remote vault:
-     *Settings -> Sync -> Remote vault -> Disconnect* (keep the Sync core plugin
-     enabled so other devices are unaffected).
-  2. Link the vault headlessly:
-     ```bash
-     ob login
-     ob sync-setup --vault "Personal" --path ~/Obsidian/Personal
-     ```
-  3. Run `chezmoi apply` (configures bidirectional merge with full desktop configs
-     and attachments, and starts `obsidian-sync.service`). Check:
-     `systemctl --user is-active obsidian-sync.service`.
+- Obsidian headless sync: automatic on `chezmoi apply` with 1Password unlocked.
+  `run_after_obsidian-sync.sh.tmpl` logs `ob` in and links `~/Obsidian/Personal`
+  from `op://Private/Obsidian` (`username`, `password`,
+  `Security/one-time password`, and `Security/Vault encryption password`; secrets
+  never hit `argv`), reconciles bidirectional merge with full desktop configs
+  and attachments, and starts `obsidian-sync.service`. Never run both Obsidian
+  Desktop Sync and Headless Sync on the same vault/device. On a fresh machine,
+  open `~/Obsidian/Personal` in Obsidian Desktop as a local folder and skip
+  signing into Sync in the app; on an existing machine with Desktop Sync
+  connected, disconnect it first (*Settings -> Sync -> Remote vault ->
+  Disconnect*, keeping the Sync core plugin enabled).
