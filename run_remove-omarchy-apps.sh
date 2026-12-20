@@ -4,11 +4,13 @@
 set -e
 
 # Basecamp and HEY are omarchy's, re-copied on every
-# `omarchy refresh applications`; Claude is the webapp superseded by claude-desktop.
+# `omarchy refresh applications`; Claude and Hermes Web are superseded by their
+# desktop apps.
 REMOVE_DESKTOP_FILES=(
     "Basecamp.desktop"
     "HEY.desktop"
     "Claude.desktop"
+    "Hermes Web.desktop"
 )
 
 apps_dir="$HOME/.local/share/applications"
