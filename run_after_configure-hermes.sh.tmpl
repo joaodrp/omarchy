@@ -68,6 +68,8 @@ fi
 
 # Set only repo-owned keys, and only when the typed value in config.yaml differs,
 # so a converged apply neither rewrites config.yaml nor restarts the gateway.
+# The assistant-vision chat template rejects reasoning_effort "medium" (HTTP 400),
+# accepting only low, high, and max.
 desired_json=$(cat <<'JSON'
 {
   "terminal.backend": "local",
@@ -82,6 +84,7 @@ desired_json=$(cat <<'JSON'
   "providers.pgx.default_model": "assistant-vision",
   "providers.pgx.context_length": 262144,
   "providers.pgx.transport": "chat_completions",
+  "providers.pgx.models.assistant-vision.reasoning_efforts": ["low", "high", "max"],
   "model.provider": "custom:pgx",
   "model.default": "assistant-vision",
   "model.supports_vision": true{{ end }}
@@ -130,7 +133,7 @@ def get_nested(root, dotted):
 for key, want in desired.items():
     found, have = get_nested(data, key)
     if not found or type(have) is not type(want) or have != want:
-        val = json.dumps(want) if isinstance(want, bool) else str(want)
+        val = json.dumps(want) if isinstance(want, (bool, list)) else str(want)
         print(f"{key}\t{val}")
 PY
 )
