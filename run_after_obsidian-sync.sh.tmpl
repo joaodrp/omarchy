@@ -47,6 +47,13 @@ def write_all(fd, data):
         written = os.write(fd, view)
         view = view[written:]
 
+def send_line(fd, text):
+    # `ob` compares each raw-mode chunk strictly to "\r"/"\n", so CR must
+    # arrive separately or it gets appended to the secret.
+    write_all(fd, text.encode("utf-8"))
+    time.sleep(0.05)
+    write_all(fd, b"\r")
+
 def stop_group(proc):
     if proc.poll() is not None:
         return
@@ -98,14 +105,14 @@ try:
                 break
             buf = (buf + chunk)[-1024:]
             if not sent_pass and b"Password: " in buf:
-                write_all(master, password.encode("utf-8") + b"\r")
+                send_line(master, password)
                 sent_pass = True
                 buf = b""
             elif not sent_mfa and b"2FA code: " in buf:
                 if not mfa:
                     exit_code = 2
                     break
-                write_all(master, mfa.encode("utf-8") + b"\r")
+                send_line(master, mfa)
                 sent_mfa = True
                 buf = b""
         elif proc.poll() is not None:
