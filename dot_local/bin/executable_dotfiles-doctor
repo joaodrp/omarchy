@@ -186,6 +186,80 @@ if [ -z "$upstream" ]; then
         check "Wake-on-LAN configured in NetworkManager" "chezmoi apply" \
             grep -q '^ethernet\.wake-on-lan=64$' /etc/NetworkManager/conf.d/10-wake-on-lan.conf
     fi
+    if [ "$(chezmoi execute-template '{{ and (hasKey . "hermes_gateway") .hermes_gateway }}' 2>/dev/null)" = true ]; then
+        hermes_home="${HERMES_HOME:-$HOME/.hermes}"
+        hermes_cfg="$hermes_home/config.yaml"
+        hermes_env="$hermes_home/.env"
+        hermes_pgx="$(chezmoi execute-template '{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }}true{{ end }}' 2>/dev/null)"
+        hermes_user="${USER:-$(id -un)}"
+        check "Hermes gateway enabled" "hermes gateway install --if-missing --start-on-login --start-now" \
+            systemctl --user is-enabled --quiet hermes-gateway.service
+        check "Hermes gateway running" "hermes gateway restart --yes; journalctl --user -u hermes-gateway.service" \
+            systemctl --user is-active --quiet hermes-gateway.service
+        check "user linger enabled (Hermes survives logout)" "sudo loginctl enable-linger $hermes_user" \
+            bash -c '[ "$(loginctl show-user "$1" -p Linger --value 2>/dev/null)" = yes ]' _ "$hermes_user"
+        check "Hermes config.yaml is chmod 600" "chmod 600 $hermes_cfg" \
+            bash -c '[ -f "$1" ] && [ "$(stat -c "%a" "$1")" = 600 ]' _ "$hermes_cfg"
+        if [ -n "$hermes_pgx" ] || [ -e "$hermes_env" ]; then
+            check "Hermes .env is chmod 600" "chmod 600 $hermes_env" \
+                bash -c '[ -f "$1" ] && [ "$(stat -c "%a" "$1")" = 600 ]' _ "$hermes_env"
+        fi
+        hermes_telemetry_ok() {
+            local py="python3" svc_env env_files ef_entry ef_path
+            [ -x "$hermes_home/hermes-agent/venv/bin/python" ] && py="$hermes_home/hermes-agent/venv/bin/python"
+            [ ! -e "${XDG_CONFIG_HOME:-$HOME/.config}/nemo-relay/plugins.toml" ] || return 1
+            [ ! -e /etc/nemo-relay/plugins.toml ] || return 1
+            ! env | grep -q '^OTEL_EXPORTER_OTLP_' || return 1
+            if [ -f "$hermes_env" ] && grep -Eq '^(export[[:space:]]+)?OTEL_EXPORTER_OTLP_' "$hermes_env"; then
+                return 1
+            fi
+            svc_env=$(systemctl --user show -p Environment --value hermes-gateway.service 2>/dev/null || true)
+            if [[ $svc_env == *OTEL_EXPORTER_OTLP_* ]]; then
+                return 1
+            fi
+            env_files=$(systemctl --user show -p EnvironmentFiles --value hermes-gateway.service 2>/dev/null || true)
+            for ef_entry in $env_files; do
+                ef_path=${ef_entry#-}
+                ef_path=${ef_path%% *}
+                [ -f "$ef_path" ] && grep -Eq '^(export[[:space:]]+)?OTEL_EXPORTER_OTLP_' "$ef_path" && return 1
+            done
+            "$py" - "$hermes_cfg" <<'PY'
+import sys
+from pathlib import Path
+try:
+    import yaml
+    p = Path(sys.argv[1])
+    if not p.is_file():
+        sys.exit(1)
+    d = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    if not isinstance(d, dict):
+        sys.exit(1)
+except Exception:
+    sys.exit(1)
+sm = ((d.get("telemetry") or {}).get("shared_metrics") or {})
+sys.exit(0 if sm.get("enabled") is False and sm.get("send") is False else 1)
+PY
+        }
+        check "Hermes telemetry disabled (no Relay/OTLP exporter)" "chezmoi apply; check ~/.config/nemo-relay/plugins.toml and OTEL_EXPORTER_OTLP_*" \
+            hermes_telemetry_ok
+        hermes_status_json=$(curl -fsS --max-time 3 http://127.0.0.1:9120/api/status 2>/dev/null) || hermes_status_json=""
+        hermes_webapp_status=$("$HOME/.local/bin/hermes" webapp --status 2>/dev/null) || hermes_webapp_status=""
+        if [ -z "$hermes_status_json" ] || [[ ! $hermes_webapp_status =~ http://127\.0\.0\.1:9120([^0-9]|$) ]]; then
+            bad "Hermes Webapp serving on 127.0.0.1:9120" "hermes webapp --status; hermes gateway restart --yes"
+        elif ! jq -e '.auth_required == true and ((.auth_providers // []) | length > 0)' >/dev/null 2>&1 <<<"$hermes_status_json"; then
+            opt "Hermes Webapp sign-in pending" "finish manual password + Nous sign-in (BOOTSTRAP.md), restart gateway, then chezmoi apply"
+        else
+            check "Hermes Webapp served on the tailnet (:443)" "chezmoi apply" \
+                tailnet_served 443 http://127.0.0.1:9120
+            hermes_providers=$(jq -r '(.auth_providers // []) | sort | join(", ")' <<<"$hermes_status_json")
+            if jq -e '(.auth_providers // []) as $p | ($p | index("basic")) and ($p | index("nous"))' >/dev/null 2>&1 <<<"$hermes_status_json"; then
+                ok "Hermes Webapp sign-in providers ($hermes_providers)"
+            else
+                opt "Hermes Webapp missing sign-in provider (have: $hermes_providers)" \
+                    "finish manual password + Nous sign-in (BOOTSTRAP.md), then hermes gateway restart --yes"
+            fi
+        fi
+    fi
 
     # Omarchy adds a new base package to fresh installs only. Skipped on purpose:
     # Chrome (Brave is the browser) and the Chinese-only input table and font.

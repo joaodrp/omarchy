@@ -37,7 +37,8 @@ everything that chezmoi cannot vendor; loop until it exits 0.
    the Perplexity and Context7 API keys, the Brave Search and Answers API keys,
    the Readwise access token, the Things Cloud login, the UniFi controller URL
    and API key, and the Control D API token that logs `cdctl` in for the bar
-   widget.
+   widget. Gateway machines also read `op://DGX/llm-api-hermes/credential`
+   for Hermes.
 
    Check: `op account list` lists the account; `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -l` lists keys.
 
@@ -76,6 +77,12 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    - Rex server: `true` to reach this machine's terminals from the Rex apps
      over the tailnet
    - Wake-on-LAN: `true` on wired desktops that should wake on a magic packet
+   - Hermes gateway: `true` on the single always-on machine hosting the Hermes
+     gateway and Webapp
+   - PGX LLM URL: OpenAI-compatible base URL for Hermes (gateway machines;
+     blank to skip)
+   - Hermes Webapp URL: launcher target for "Hermes Web" (blank to skip; on
+     gateway machines it defaults to the machine's own Tailscale HTTPS URL)
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -91,6 +98,9 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptBool "Host TailRemote, remote desktop for tailnet devices on tcp:7443=false" \
      --promptBool "Host a Rex server for your tailnet devices on tcp:7297=false" \
      --promptBool "Enable Wake-on-LAN on wired Ethernet=false" \
+     --promptBool "Host the Hermes gateway and Webapp on this machine=false" \
+     --promptString "PGX LLM OpenAI-compatible base URL for Hermes (gateway machines; blank to skip)=" \
+     --promptString "Hermes Webapp URL for its launcher (blank to skip; derived from Tailscale on gateway)=" \
      joaodrp/omarchy
    ```
 
@@ -135,3 +145,16 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
 - YubiKey: plug it in, `omarchy-yubikey-enroll`, `chezmoi apply`.
 - Thunderbolt keyboard at LUKS: `auto` decides on the first apply with the dock attached; see `run_after_thunderbolt-keyboard-at-luks.sh.tmpl`.
 - Secure Boot (opt-in): *Setup > Security > Secure Boot* in the Omarchy menu, following Omarchy's Secure Boot guide. A Limine machine first moves to systemd-boot; that move can't be undone and deletes older snapshots. With Windows and BitLocker, save the recovery key off the machine and suspend BitLocker (`manage-bde -protectors -disable C: -RebootCount 0`) before touching firmware keys, and resume it from Windows started through the firmware's boot menu. Check: `sudo omarchy boot secure status` passes every line.
+- Hermes gateway (gateway machines only, human):
+  1. Password sign-in: create a long unique password in 1Password, then run
+     `op read <ref> | hermes webapp password --username <name> --password-stdin`.
+  2. Nous OAuth: run `hermes auth add nous`, then
+     `hermes webapp register --public-url https://<host>.<tailnet>.ts.net`
+     (derive `<host>.<tailnet>.ts.net` from `tailscale status --json`).
+  3. Telemetry prompt: if still pending, run `hermes setup telemetry` and pick
+     *No thanks* (sets `offer_version` so Hermes stops asking).
+  4. Run `hermes gateway restart --yes`, then `chezmoi apply` (publishes `:443`
+     via Tailscale Serve once `/api/status` reports `auth_required: true`).
+  5. Confirm the tailnet ACL allows only your own devices to reach `:443`.
+  6. Changing `hermes_url` later requires removing
+     `~/.local/share/applications/Hermes Web.desktop` before `chezmoi apply`.

@@ -1,7 +1,8 @@
 #!/bin/bash
-# Webapps, each installed once: an existing launcher is left alone. Home
-# Assistant's URL is private, so it comes from local chezmoi data
-# (`home_assistant_url`); without it the webapp is skipped.
+# Webapps, each installed once: an existing launcher is left alone, so changing
+# a URL (home_assistant_url, hermes_url) requires removing its .desktop file
+# before re-applying. Private URLs come from local chezmoi data; without them
+# those webapps are skipped.
 set -e
 {{- range list
     (dict "name" "Gmail" "url" "https://mail.google.com" "icon" "gmail.png"
@@ -19,4 +20,8 @@ set -e
 {{- if and (hasKey . "home_assistant_url") .home_assistant_url }}
 
 {{ template "install-webapp.sh" (dict "name" "Home Assistant" "url" .home_assistant_url "icon" "home-assistant.png") }}
+{{- end }}
+{{- if and (hasKey . "hermes_url") .hermes_url }}
+
+{{ template "install-webapp.sh" (dict "name" "Hermes Web" "url" .hermes_url "icon" "hermes.png") }}
 {{- end }}

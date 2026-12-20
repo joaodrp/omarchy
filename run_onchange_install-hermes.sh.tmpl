@@ -1,0 +1,20 @@
+#!/bin/bash
+{{ if and (hasKey . "hermes_gateway") .hermes_gateway -}}
+# Install Hermes via Omarchy's desktop/runtime installer (one Hermes per
+# machine, self-updating under ~/.hermes) and build the Webapp bundle, which
+# the installer does not seed.
+set -euo pipefail
+
+omarchy-install-hermes-cli --check || omarchy-install-hermes-cli --now
+if ! "$HOME/.local/bin/hermes" webapp --help >/dev/null 2>&1; then
+  "$HOME/.local/bin/hermes" update --yes
+fi
+"$HOME/.local/bin/hermes" webapp --build-only
+{{ else -}}
+# Not hosting the Hermes gateway. Rendering this distinct body records the
+# opt-out, so opting back in re-runs the install.
+if systemctl --user -q is-enabled hermes-gateway.service 2>/dev/null ||
+  systemctl --user -q is-active hermes-gateway.service 2>/dev/null; then
+  systemctl --user disable --now hermes-gateway.service || true
+fi
+{{ end -}}

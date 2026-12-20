@@ -18,7 +18,7 @@ fi
 dns=$(tailscale status --json 2>/dev/null |
   jq -r 'select(.BackendState == "Running") | .Self.DNSName // empty | rtrimstr(".")') || dns=""
 if [[ -z $dns ]] || ! serve=$(tailscale serve status --json 2>/dev/null); then
-{{- if or (and (hasKey . "rex") .rex) (and (hasKey . "tailremote") .tailremote) }}
+{{- if or (and (hasKey . "rex") .rex) (and (hasKey . "tailremote") .tailremote) (and (hasKey . "hermes_gateway") .hermes_gateway) }}
   echo "tailnet-serve: Tailscale is not up; the next apply reconciles Serve" >&2
 {{- end }}
   exit 0
@@ -44,3 +44,40 @@ reconcile() {
 # HTTPS 7297 is the Rex apps' fallback after 443, so a bare host name works.
 reconcile 7297 "unix:/run/user/$(id -u)/rex/serve.sock" {{ and (hasKey . "rex") .rex }}
 reconcile 7443 http://127.0.0.1:7442 {{ and (hasKey . "tailremote") .tailremote }}
+{{- if and (hasKey . "hermes_gateway") .hermes_gateway }}
+
+# Expose Hermes Webapp on :443 only when Hermes owns :9120 and enforces sign-in
+# (fail closed: withdraw :443 if auth drops off).
+hermes_served=$(jq --arg h "$dns:443" \
+  '.TCP["443"].HTTPS == true and .Web[$h].Handlers["/"].Proxy == "http://127.0.0.1:9120"' <<<"$serve")
+hermes_owns=false
+if [[ -x $HOME/.local/bin/hermes ]]; then
+  hermes_webapp_status=$("$HOME/.local/bin/hermes" webapp --status 2>/dev/null) || hermes_webapp_status=""
+  if [[ $hermes_webapp_status =~ http://127\.0\.0\.1:9120([^0-9]|$) ]]; then
+    hermes_owns=true
+  fi
+fi
+hermes_status=$(curl -fsS --max-time 3 http://127.0.0.1:9120/api/status 2>/dev/null) || hermes_status=""
+hermes_auth_ok=false
+if [[ -n $hermes_status ]] &&
+  jq -e '.auth_required == true and ((.auth_providers // []) | length > 0)' >/dev/null 2>&1 <<<"$hermes_status"; then
+  hermes_auth_ok=true
+fi
+if [[ $hermes_owns == true && $hermes_auth_ok == true ]]; then
+  reconcile 443 http://127.0.0.1:9120 true
+elif [[ $hermes_served == true && $hermes_owns != true ]]; then
+  echo "tailnet-serve: Hermes does not own :9120; withdrawing :443" >&2
+  reconcile 443 http://127.0.0.1:9120 false
+elif [[ -n $hermes_status && $hermes_auth_ok == false && $hermes_served == true ]]; then
+  echo "tailnet-serve: Hermes Webapp auth is not active; withdrawing :443" >&2
+  reconcile 443 http://127.0.0.1:9120 false
+elif [[ $hermes_served != true ]]; then
+  if [[ $hermes_owns != true ]]; then
+    echo "tailnet-serve: Hermes Webapp not serving :9120; leaving :443 unexposed" >&2
+  else
+    echo "tailnet-serve: Hermes Webapp sign-in pending; leaving :443 unexposed" >&2
+  fi
+fi
+{{- else }}
+reconcile 443 http://127.0.0.1:9120 false
+{{- end }}
