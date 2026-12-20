@@ -7,6 +7,9 @@
 {{- $tailremote := promptBoolOnce . "tailremote" "Host TailRemote, remote desktop for tailnet devices on tcp:7443" false -}}
 {{- $rex := promptBoolOnce . "rex" "Host a Rex server for your tailnet devices on tcp:7297" false -}}
 {{- $wake_on_lan := promptBoolOnce . "wake_on_lan" "Enable Wake-on-LAN on wired Ethernet" false -}}
+{{- $hermes_gateway := promptBoolOnce . "hermes_gateway" "Host the Hermes gateway and Webapp on this machine" false -}}
+{{- $pgx_llm_url := promptStringOnce . "pgx_llm_url" "PGX LLM OpenAI-compatible base URL for Hermes (gateway machines; blank to skip)" -}}
+{{- $hermes_url := promptStringOnce . "hermes_url" "Hermes Webapp URL for its launcher (blank to skip; derived from Tailscale on gateway)" -}}
 
 # Persist the clone location: `init --source` only applies to that one run.
 sourceDir = {{ .chezmoi.sourceDir | quote }}
@@ -21,3 +24,6 @@ sourceDir = {{ .chezmoi.sourceDir | quote }}
     tailremote = {{ $tailremote }}
     rex = {{ $rex }}
     wake_on_lan = {{ $wake_on_lan }}
+    hermes_gateway = {{ $hermes_gateway }}
+    pgx_llm_url = {{ $pgx_llm_url | quote }}
+    hermes_url = {{ $hermes_url | quote }}

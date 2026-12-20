@@ -1,0 +1,185 @@
+#!/bin/bash
+# Configure the Hermes gateway on every apply without overwriting config.yaml
+# (Hermes owns dashboard.basic_auth, webapp.public_url, and display.skin).
+# Retries locked 1Password or a down tailnet on the next apply; needs no sudo.
+set -euo pipefail
+{{ if not (and (hasKey . "hermes_gateway") .hermes_gateway) -}}
+exit 0
+{{- else }}
+
+HERMES="$HOME/.local/bin/hermes"
+HERMES_HOME="${HERMES_HOME:-$HOME/.hermes}"
+ENV_FILE="$HERMES_HOME/.env"
+CFG_FILE="$HERMES_HOME/config.yaml"
+VENV_PY="$HERMES_HOME/hermes-agent/venv/bin/python"
+
+if [[ ! -x $HERMES ]]; then
+  echo "configure-hermes: $HERMES not installed yet; skipping" >&2
+  exit 0
+fi
+
+mkdir -p "$HERMES_HOME"
+
+{{- if and (hasKey . "pgx_llm_url") .pgx_llm_url }}
+
+# Sync PGX_LLM_API_KEY in plain dotenv form (no shell %q quoting) when missing.
+# Skipping when already set keeps routine and headless post-update applies from
+# stalling on a locked 1Password; remove the line and re-apply to rotate.
+if ! { [[ -f $ENV_FILE ]] && grep -q '^PGX_LLM_API_KEY=.' "$ENV_FILE"; }; then
+  if command -v op >/dev/null 2>&1; then
+    if pgx_key=$(op read "op://DGX/llm-api-hermes/credential" 2>/dev/null) &&
+      [[ -n $pgx_key && $pgx_key != *$'\n'* && $pgx_key != *$'\r'* ]]; then
+      want_line="PGX_LLM_API_KEY=$pgx_key"
+      (
+        umask 077
+        tmp=$(mktemp "$HERMES_HOME/.env.XXXXXX")
+        trap 'rm -f "$tmp"' EXIT
+        replaced=0
+        if [[ -f $ENV_FILE ]]; then
+          while IFS= read -r line || [[ -n $line ]]; do
+            if [[ $line == PGX_LLM_API_KEY=* ]]; then
+              if (( !replaced )); then
+                printf '%s\n' "$want_line" >>"$tmp"
+                replaced=1
+              fi
+            else
+              printf '%s\n' "$line" >>"$tmp"
+            fi
+          done <"$ENV_FILE"
+        fi
+        if (( !replaced )); then
+          printf '%s\n' "$want_line" >>"$tmp"
+        fi
+        chmod 600 "$tmp"
+        mv -f "$tmp" "$ENV_FILE"
+      )
+    else
+      echo "configure-hermes: cannot read op://DGX/llm-api-hermes/credential (1Password locked?); keeping existing value" >&2
+    fi
+  else
+    echo "configure-hermes: op not found; skipping PGX_LLM_API_KEY sync" >&2
+  fi
+fi
+{{- end }}
+
+if [[ -f $ENV_FILE && $(stat -c '%a' "$ENV_FILE") != 600 ]]; then
+  chmod 600 "$ENV_FILE"
+fi
+
+# Set only repo-owned keys, and only when the typed value in config.yaml differs,
+# so a converged apply neither rewrites config.yaml nor restarts the gateway.
+desired_json=$(cat <<'JSON'
+{
+  "terminal.backend": "local",
+  "approvals.mode": "smart",
+  "telemetry.shared_metrics.enabled": false,
+  "telemetry.shared_metrics.send": false,
+  "webapp.enabled": true,
+  "webapp.host": "127.0.0.1",
+  "webapp.port": 9120{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }},
+  "providers.pgx.api": {{ .pgx_llm_url | toJson }},
+  "providers.pgx.key_env": "PGX_LLM_API_KEY",
+  "providers.pgx.default_model": "assistant-vision",
+  "providers.pgx.context_length": 262144,
+  "providers.pgx.transport": "chat_completions",
+  "model.provider": "custom:pgx",
+  "model.default": "assistant-vision",
+  "model.supports_vision": true{{ end }}
+}
+JSON
+)
+
+py_bin="python3"
+[[ -x $VENV_PY ]] && py_bin="$VENV_PY"
+
+mapfile -t drift < <("$py_bin" - "$CFG_FILE" "$desired_json" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+cfg_path = Path(sys.argv[1])
+desired = json.loads(sys.argv[2])
+data = {}
+if cfg_path.is_file():
+    try:
+        import yaml
+    except ImportError as exc:
+        print(f"configure-hermes: pyyaml unavailable: {exc}", file=sys.stderr)
+        sys.exit(2)
+    try:
+        loaded = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"configure-hermes: failed to parse {cfg_path}: {exc}", file=sys.stderr)
+        sys.exit(2)
+    if loaded is None:
+        data = {}
+    elif isinstance(loaded, dict):
+        data = loaded
+    else:
+        print(f"configure-hermes: {cfg_path} root must be a YAML mapping", file=sys.stderr)
+        sys.exit(2)
+
+def get_nested(root, dotted):
+    cur = root
+    for part in dotted.split("."):
+        if not isinstance(cur, dict) or part not in cur:
+            return False, None
+        cur = cur[part]
+    return True, cur
+
+for key, want in desired.items():
+    found, have = get_nested(data, key)
+    if not found or type(have) is not type(want) or have != want:
+        val = json.dumps(want) if isinstance(want, bool) else str(want)
+        print(f"{key}\t{val}")
+PY
+)
+
+config_changed=0
+old_umask=$(umask)
+umask 077
+for entry in "${drift[@]}"; do
+  [[ -n $entry ]] || continue
+  key=${entry%%$'\t'*}
+  val=${entry#*$'\t'}
+  "$HERMES" config set "$key" "$val" >/dev/null
+  config_changed=1
+done
+umask "$old_umask"
+
+if [[ -f $CFG_FILE && $(stat -c '%a' "$CFG_FILE") != 600 ]]; then
+  chmod 600 "$CFG_FILE"
+fi
+
+# Install and start the user gateway service on first run; on a converged
+# machine, restart only when config.yaml changed.
+if systemctl --user is-enabled --quiet hermes-gateway.service 2>/dev/null &&
+  systemctl --user is-active --quiet hermes-gateway.service 2>/dev/null; then
+  if (( config_changed )); then
+    "$HERMES" gateway restart --yes
+  fi
+else
+  "$HERMES" gateway install --if-missing --start-on-login --start-now
+fi
+
+linger=$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)
+if [[ $linger != yes ]]; then
+  echo "configure-hermes: user linger is not enabled (gateway stops on logout); run: sudo loginctl enable-linger $USER" >&2
+fi
+
+{{- if not (and (hasKey . "hermes_url") .hermes_url) }}
+
+# Derive the gateway's own "Hermes Web" launcher URL from Tailscale when
+# hermes_url is blank.
+if [[ ! -f "$HOME/.local/share/applications/Hermes Web.desktop" ]]; then
+  dns=$(tailscale status --json 2>/dev/null |
+    jq -r 'select(.BackendState == "Running") | .Self.DNSName // empty | rtrimstr(".")') || dns=""
+  if [[ -n $dns ]]; then
+    hermes_url="https://$dns"
+    {{ template "install-webapp.sh" (dict "name" "Hermes Web" "url" "$hermes_url" "icon" "hermes.png") }}
+  else
+    echo "configure-hermes: Tailscale is not up; skipping Hermes Web launcher until next apply" >&2
+  fi
+fi
+{{- end }}
+{{- end }}
