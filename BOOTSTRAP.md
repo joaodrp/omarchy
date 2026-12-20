@@ -82,8 +82,6 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      gateway and Webapp
    - PGX LLM URL: OpenAI-compatible base URL for Hermes (gateway machines;
      blank to skip)
-   - Hermes Webapp URL: launcher target for "Hermes Web" (blank to skip; on
-     gateway machines it defaults to the machine's own Tailscale HTTPS URL)
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -101,7 +99,6 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptBool "Enable Wake-on-LAN on wired Ethernet=false" \
      --promptBool "Host the Hermes gateway and Webapp on this machine=false" \
      --promptString "PGX LLM OpenAI-compatible base URL for Hermes (gateway machines; blank to skip)=" \
-     --promptString "Hermes Webapp URL for its launcher (blank to skip; derived from Tailscale on gateway)=" \
      joaodrp/omarchy
    ```
 
@@ -157,8 +154,8 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
   4. Run `hermes gateway restart --yes`, then `chezmoi apply` (publishes `:443`
      via Tailscale Serve once `/api/status` reports `auth_required: true`).
   5. Confirm the tailnet ACL allows only your own devices to reach `:443`.
-  6. Changing `hermes_url` later requires removing
-     `~/.local/share/applications/Hermes Web.desktop` before `chezmoi apply`.
+  6. On client machines, open the native **Hermes** app (`hermes-desktop`) and
+     connect to `https://<host>.<tailnet>.ts.net`.
 - Obsidian headless sync: automatic on `chezmoi apply` with 1Password unlocked.
   `run_after_obsidian-sync.sh.tmpl` logs `ob` in and links `~/Obsidian/Personal`
   from `op://Private/Obsidian` (`username`, `password`,

@@ -178,20 +178,4 @@ linger=$(loginctl show-user "$USER" -p Linger --value 2>/dev/null || true)
 if [[ $linger != yes ]]; then
   echo "configure-hermes: user linger is not enabled (gateway stops on logout); run: sudo loginctl enable-linger $USER" >&2
 fi
-
-{{- if not (and (hasKey . "hermes_url") .hermes_url) }}
-
-# Derive the gateway's own "Hermes Web" launcher URL from Tailscale when
-# hermes_url is blank.
-if [[ ! -f "$HOME/.local/share/applications/Hermes Web.desktop" ]]; then
-  dns=$(tailscale status --json 2>/dev/null |
-    jq -r 'select(.BackendState == "Running") | .Self.DNSName // empty | rtrimstr(".")') || dns=""
-  if [[ -n $dns ]]; then
-    hermes_url="https://$dns"
-    {{ template "install-webapp.sh" (dict "name" "Hermes Web" "url" "$hermes_url" "icon" "hermes.png") }}
-  else
-    echo "configure-hermes: Tailscale is not up; skipping Hermes Web launcher until next apply" >&2
-  fi
-fi
-{{- end }}
 {{- end }}
