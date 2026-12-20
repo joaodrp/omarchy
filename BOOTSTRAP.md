@@ -12,7 +12,8 @@ everything that chezmoi cannot vendor; loop until it exits 0.
 
 1. **Firmware:** Secure Boot off for the install (the Omarchy ISO is
    unsigned). Leave TPM 2.0 and IOMMU (AMD-Vi / VT-d) on: Secure Boot needs
-   them later.
+   them later. On always-on desktops, set AC power loss recovery to Power On
+   and leave ErP / Deep Sleep disabled so Wake-on-LAN works.
 2. **Dual boot only:** in Windows, turn BitLocker / Device encryption off and
    leave unallocated space for Omarchy. The installer refuses an encrypted disk.
 3. **Install Omarchy,** letting the installer choose the boot layout.
@@ -74,6 +75,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      sessions from the tailnet
    - Rex server: `true` to reach this machine's terminals from the Rex apps
      over the tailnet
+   - Wake-on-LAN: `true` on wired desktops that should wake on a magic packet
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -88,6 +90,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptString "ControlD profile to mirror tailnet names into after omarchy update (blank to skip)=..." \
      --promptBool "Host TailRemote, remote desktop for tailnet devices on tcp:7443=false" \
      --promptBool "Host a Rex server for your tailnet devices on tcp:7297=false" \
+     --promptBool "Enable Wake-on-LAN on wired Ethernet=false" \
      joaodrp/omarchy
    ```
 
