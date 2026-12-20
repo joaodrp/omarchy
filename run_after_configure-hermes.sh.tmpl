@@ -69,7 +69,9 @@ fi
 # Set only repo-owned keys, and only when the typed value in config.yaml differs,
 # so a converged apply neither rewrites config.yaml nor restarts the gateway.
 # The assistant / mistral5-nano shared chat template rejects reasoning_effort
-# "medium" (HTTP 400), accepting only low, high, and max.
+# "medium" (HTTP 400), accepting only low, high, and max; excluded_providers
+# hides unused picker entries without touching Claude Code credentials or Nous
+# Webapp/Mobile OAuth, and the default MoA preset points at unused providers.
 desired_json=$(cat <<'JSON'
 {
   "terminal.backend": "local",
@@ -78,7 +80,10 @@ desired_json=$(cat <<'JSON'
   "telemetry.shared_metrics.send": false,
   "webapp.enabled": true,
   "webapp.host": "127.0.0.1",
-  "webapp.port": 9120{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }},
+  "webapp.port": 9120,
+  "agent.reasoning_effort": "high",
+  "model_catalog.excluded_providers": ["anthropic", "nous"],
+  "moa.presets.default.enabled": false{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }},
   "providers.pgx.api": {{ .pgx_llm_url | toJson }},
   "providers.pgx.key_env": "PGX_LLM_API_KEY",
   "providers.pgx.default_model": "assistant",
