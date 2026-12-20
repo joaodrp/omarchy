@@ -84,6 +84,7 @@ desired_json=$(cat <<'JSON'
   "agent.reasoning_effort": "high",
   "model_catalog.excluded_providers": ["anthropic", "nous"],
   "moa.presets.default.enabled": false{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }},
+  "providers.pgx.name": "PGX",
   "providers.pgx.api": {{ .pgx_llm_url | toJson }},
   "providers.pgx.key_env": "PGX_LLM_API_KEY",
   "providers.pgx.default_model": "assistant",
