@@ -1,0 +1,9 @@
+# Antigravity CLI (agy) plugins, installed into ~/.gemini/config/plugins/<name>
+# (discovered and enabled automatically by agy). Each pins the commit to fetch:
+# plugin hooks execute unsandboxed in the agent's environment, so an update is a
+# reviewed one-line bump. Removing one also needs its path in .chezmoiremove.
+
+[agy_plugins.rex-resume]
+repo = "night-snack/agy-rex-resume"
+commit = "aff0001d1502bc75dcaf688f9f2132241be0ce9e"
+include = ["*/plugin.json", "*/hooks.json", "*/rex-resume.py", "*/assets", "*/assets/logo.svg", "*/LICENSE"]

@@ -1,0 +1,83 @@
+{{ if and (hasKey . "rex") .rex -}}
+-- Rex session-restore rules (Claude Code, Codex, and plain OpenCode already
+-- have built-in rules).
+--
+-- agy resumes via two layers:
+-- 1. OSC 7577 Program Resume Protocol emitted by the pinned `rex-resume` agy
+--    plugin (`agy --resume <uuid>`), trusted by `resume.trust.agy` below.
+-- 2. `detect` fallbacks (`agy`, `agy-continue`, `agy-new`) so repeated restarts
+--    and welcome-screen panes also resume before a prompt is sent.
+--
+-- Omitted (refused): headless print/hub flags, --settings, and --log-file.
+-- Session flags including `--mode` and `--dangerously-skip-permissions` are
+-- kept on rules that preserve flags (matching Rex's built-in `claude` rule).
+
+local agy_except = {
+  "acp", "agent", "agents", "changelog", "conversations", "help", "install",
+  "login", "logout", "mcp", "mic-serve", "models", "plugin", "plugins",
+  "remote-control", "update", "usage",
+}
+
+local agy_flags = {
+  ["--model"] = { "keep", values = 1 },
+  ["--effort"] = { "keep", values = 1 },
+  ["--mode"] = { "keep", values = 1 },
+  ["--agent"] = { "keep", values = 1 },
+  ["--add-dir"] = { "keep", values = 1 },
+  ["--project"] = { "keep", values = 1 },
+  ["--sandbox"] = "keep",
+  ["--dangerously-skip-permissions"] = "keep",
+  ["--remote-control"] = "keep",
+  ["--remote-agent"] = "keep",
+  ["--new-project"] = "drop",
+  ["--prompt-interactive"] = { "drop", values = 1 },
+  ["-i"] = { "drop", values = 1 },
+}
+
+local function merge_flags(extra)
+  local out = {}
+  for k, v in pairs(agy_flags) do out[k] = v end
+  for k, v in pairs(extra) do out[k] = v end
+  return out
+end
+
+-- Trust OSC 7577 `agy --resume <uuid>` reports and detect already-resumed panes.
+-- Session-selection launch flags (-c/--continue/--conversation/-r/--resume) are
+-- dropped so panes launched with `agy -c` or switched via `/resume` still pass
+-- Rex's launch-flag cross-check.
+rex.set("resume.trust.agy", {
+  command = { "agy", { "--resume", "--conversation", "-r" }, rex.match.uuid },
+  except = agy_except,
+  flags = merge_flags({
+    ["-c"] = "drop",
+    ["--continue"] = "drop",
+    ["--conversation"] = { "drop", values = "optional" },
+    ["-r"] = { "drop", values = "optional" },
+    ["--resume"] = { "drop", values = "optional" },
+  }),
+  detect = true,
+})
+
+-- Fallback for `agy -c` / `agy --continue` before OSC 7577 fires: preserves flags.
+rex.set("resume.trust.agy-continue", {
+  command = { "agy", { "--continue", "-c" } },
+  except = agy_except,
+  flags = agy_flags,
+  detect = true,
+})
+
+-- Fallback for plain `agy` at the welcome screen before OSC 7577 fires. Rex's
+-- `run` keeps no flags, so only one-shot drop flags are listed here (avoids
+-- silently dropping `--mode plan` or `--model`).
+rex.set("resume.trust.agy-new", {
+  command = { "agy" },
+  except = agy_except,
+  flags = {
+    ["--new-project"] = "drop",
+    ["--prompt-interactive"] = { "drop", values = 1 },
+    ["-i"] = { "drop", values = 1 },
+  },
+  run = { "agy", "--continue" },
+  detect = true,
+})
+{{ end -}}

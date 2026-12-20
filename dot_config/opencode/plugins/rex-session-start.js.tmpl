@@ -1,0 +1,58 @@
+{{ if and (hasKey . "rex") .rex -}}
+// Injects Rex's SessionStart context (`rex __internal session-start`) into
+// OpenCode's system prompt when running inside a Rex pane (REX_BLOCK set).
+// Re-verify on Rex bumps.
+import { execFileSync } from "node:child_process";
+
+function loadRexContext() {
+  if (!process.env.REX_BLOCK) return "";
+  try {
+    return execFileSync(
+      "rex",
+      [
+        "__internal",
+        "session-start",
+        "--timeout",
+        "3s",
+        "--feature-session-naming=false",
+        "--autostart=false",
+      ],
+      {
+        input: "{}",
+        encoding: "utf8",
+        timeout: 4000,
+        stdio: ["pipe", "pipe", "ignore"],
+      },
+    ).trim();
+  } catch {
+    return "";
+  }
+}
+
+const rexContext = loadRexContext();
+let v2Registered = false;
+
+export default {
+  id: "rex.session-start",
+  async setup(ctx) {
+    if (!rexContext || typeof ctx?.session?.hook !== "function") return;
+    v2Registered = true;
+    const hook = await ctx.session.hook("context", (event) => {
+      if (Array.isArray(event?.system)) {
+        event.system.push({ type: "text", text: rexContext });
+      }
+    });
+    return () => hook?.dispose?.();
+  },
+  async server() {
+    if (!rexContext || v2Registered) return {};
+    return {
+      "experimental.chat.system.transform": async (_input, output) => {
+        if (!v2Registered && Array.isArray(output?.system)) {
+          output.system.push(rexContext);
+        }
+      },
+    };
+  },
+};
+{{ end -}}
