@@ -1,0 +1,26 @@
+#!/bin/bash
+# Manage the Rex SessionStart hook in Antigravity's ~/.gemini/config/hooks.json,
+# preserving any other hooks.
+set -euo pipefail
+
+{{ template "merge-file.sh" }}
+
+config="$HOME/.gemini/config/hooks.json"
+{{- if and (hasKey . "rex") .rex }}
+
+merge_file "$config" '{}' jq -s '
+  (.[0] // {}) |
+  .rex = {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "~/.local/bin/rex-agy-session-start",
+        "timeout": 5
+      }
+    ]
+  }'
+{{- else }}
+
+[ -f "$config" ] || exit 0
+merge_file "$config" '{}' jq -s '(.[0] // {}) | del(.rex)'
+{{- end }}

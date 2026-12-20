@@ -1,0 +1,18 @@
+#!/bin/bash
+{{ if and (hasKey . "rex") .rex -}}
+# Install and refresh Rex's agent skill and hooks for detected agents (Claude
+# Code, Codex, OpenCode, Pi; ~/.agents/skills/rex is also read by Antigravity).
+# Separate from the server installer so skill changes do not restart rex.service
+# and drop active sessions. Keyed on the Rex installer so version bumps refresh:
+# {{ include "run_onchange_after_install-rex.sh.tmpl" | sha256sum }}
+set -euo pipefail
+
+command -v rex >/dev/null 2>&1 || exit 0
+rex skill setup --session-naming=false
+{{ else -}}
+# Not hosting Rex: remove Rex's skill and hooks if left from an earlier opt-in.
+set -euo pipefail
+
+command -v rex >/dev/null 2>&1 || exit 0
+rex skill remove
+{{ end -}}

@@ -181,6 +181,10 @@ if [ -z "$upstream" ]; then
             systemctl --user is-active rex.service
         check "Rex served on the tailnet (:7297)" "chezmoi apply" \
             tailnet_served 7297 "unix:/run/user/$(id -u)/rex/serve.sock"
+        check "Rex agent skill and hooks installed" "rex skill setup --session-naming=false" \
+            bash -c 's=$(rex skill status --json 2>/dev/null) || exit 1; if jq -e '\''[.harnesses[] | select(.detected) | .items[].state] | length > 0'\'' <<<"$s" >/dev/null; then jq -e '\''[.harnesses[] | select(.detected) | .items[].state] | all(. == "current" or . == "unsupported")'\'' <<<"$s" >/dev/null; else [ -f "$HOME/.agents/skills/rex/SKILL.md" ]; fi'
+        check "Rex SessionStart hook configured for Antigravity" "chezmoi apply" \
+            bash -c '[ -x "$HOME/.local/bin/rex-agy-session-start" ] && jq -e '\''.rex.enabled != false and .rex.SessionStart[0].command == "~/.local/bin/rex-agy-session-start"'\'' "$HOME/.gemini/config/hooks.json" >/dev/null 2>&1'
     fi
     if [ "$(chezmoi execute-template '{{ and (hasKey . "wake_on_lan") .wake_on_lan }}' 2>/dev/null)" = true ]; then
         check "Wake-on-LAN configured in NetworkManager" "chezmoi apply" \
