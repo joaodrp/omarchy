@@ -38,8 +38,7 @@ everything that chezmoi cannot vendor; loop until it exits 0.
    the Readwise access token, the Things Cloud login, the UniFi controller URL
    and API key, the Control D API token that logs `cdctl` in for the bar
    widget, and the Obsidian login (email, password, TOTP, and *Vault encryption
-   password* in `Private/Obsidian`) for headless Sync. Gateway machines also read
-   `op://DGX/llm-api-hermes/credential` for Hermes.
+   password* in `Private/Obsidian`) for headless Sync.
 
    Check: `op account list` lists the account; `SSH_AUTH_SOCK=~/.1password/agent.sock ssh-add -l` lists keys.
 
@@ -80,8 +79,6 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    - Wake-on-LAN: `true` on wired desktops that should wake on a magic packet
    - Hermes gateway: `true` on the single always-on machine hosting the Hermes
      gateway and Webapp
-   - PGX LLM URL: OpenAI-compatible base URL for Hermes (gateway machines;
-     blank to skip)
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -98,7 +95,6 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptBool "Host a Rex server for your tailnet devices on tcp:7297=false" \
      --promptBool "Enable Wake-on-LAN on wired Ethernet=false" \
      --promptBool "Host the Hermes gateway and Webapp on this machine=false" \
-     --promptString "PGX LLM OpenAI-compatible base URL for Hermes (gateway machines; blank to skip)=" \
      joaodrp/omarchy
    ```
 
@@ -144,17 +140,20 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
 - Thunderbolt keyboard at LUKS: `auto` decides on the first apply with the dock attached; see `run_after_thunderbolt-keyboard-at-luks.sh.tmpl`.
 - Secure Boot (opt-in): *Setup > Security > Secure Boot* in the Omarchy menu, following Omarchy's Secure Boot guide. A Limine machine first moves to systemd-boot; that move can't be undone and deletes older snapshots. With Windows and BitLocker, save the recovery key off the machine and suspend BitLocker (`manage-bde -protectors -disable C: -RebootCount 0`) before touching firmware keys, and resume it from Windows started through the firmware's boot menu. Check: `sudo omarchy boot secure status` passes every line.
 - Hermes gateway (gateway machines only, human):
-  1. Password sign-in: create a long unique password in 1Password, then run
+  1. Run `homelab/hermes/deploy` (writes gateway settings, derives
+     `providers.pgx.models` from `homelab/llm/profiles.yml`, syncs
+     `PGX_LLM_API_KEY`, enables `llm-metrics`, and starts `hermes-gateway.service`).
+  2. Password sign-in: create a long unique password in 1Password, then run
      `op read <ref> | hermes webapp password --username <name> --password-stdin`.
-  2. Nous OAuth: run `hermes auth add nous`, then
+  3. Nous OAuth: run `hermes auth add nous`, then
      `hermes webapp register --public-url https://<host>.<tailnet>.ts.net`
      (derive `<host>.<tailnet>.ts.net` from `tailscale status --json`).
-  3. Telemetry prompt: if still pending, run `hermes setup telemetry` and pick
+  4. Telemetry prompt: if still pending, run `hermes setup telemetry` and pick
      *No thanks* (sets `offer_version` so Hermes stops asking).
-  4. Run `hermes gateway restart --yes`, then `chezmoi apply` (publishes `:443`
+  5. Run `hermes gateway restart --yes`, then `chezmoi apply` (publishes `:443`
      via Tailscale Serve once `/api/status` reports `auth_required: true`).
-  5. Confirm the tailnet ACL allows only your own devices to reach `:443`.
-  6. On client machines, open the native **Hermes** app (`hermes-desktop`) and
+  6. Confirm the tailnet ACL allows only your own devices to reach `:443`.
+  7. On client machines, open the native **Hermes** app (`hermes-desktop`) and
      connect to `https://<host>.<tailnet>.ts.net`.
 - Obsidian headless sync: automatic on `chezmoi apply` with 1Password unlocked.
   `run_after_obsidian-sync.sh.tmpl` logs `ob` in and links `~/Obsidian/Personal`

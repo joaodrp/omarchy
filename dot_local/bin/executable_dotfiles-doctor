@@ -203,7 +203,6 @@ if [ -z "$upstream" ]; then
         hermes_home="${HERMES_HOME:-$HOME/.hermes}"
         hermes_cfg="$hermes_home/config.yaml"
         hermes_env="$hermes_home/.env"
-        hermes_pgx="$(chezmoi execute-template '{{ if and (hasKey . "pgx_llm_url") .pgx_llm_url }}true{{ end }}' 2>/dev/null)"
         hermes_user="${USER:-$(id -un)}"
         check "Hermes gateway enabled" "hermes gateway install --if-missing --start-on-login --start-now" \
             systemctl --user is-enabled --quiet hermes-gateway.service
@@ -213,7 +212,7 @@ if [ -z "$upstream" ]; then
             bash -c '[ "$(loginctl show-user "$1" -p Linger --value 2>/dev/null)" = yes ]' _ "$hermes_user"
         check "Hermes config.yaml is chmod 600" "chmod 600 $hermes_cfg" \
             bash -c '[ -f "$1" ] && [ "$(stat -c "%a" "$1")" = 600 ]' _ "$hermes_cfg"
-        if [ -n "$hermes_pgx" ] || [ -e "$hermes_env" ]; then
+        if [ -e "$hermes_env" ]; then
             check "Hermes .env is chmod 600" "chmod 600 $hermes_env" \
                 bash -c '[ -f "$1" ] && [ "$(stat -c "%a" "$1")" = 600 ]' _ "$hermes_env"
         fi
@@ -253,7 +252,7 @@ sm = ((d.get("telemetry") or {}).get("shared_metrics") or {})
 sys.exit(0 if sm.get("enabled") is False and sm.get("send") is False else 1)
 PY
         }
-        check "Hermes telemetry disabled (no Relay/OTLP exporter)" "chezmoi apply; check ~/.config/nemo-relay/plugins.toml and OTEL_EXPORTER_OTLP_*" \
+        check "Hermes telemetry disabled (no Relay/OTLP exporter)" "homelab/hermes/deploy; check ~/.config/nemo-relay/plugins.toml and OTEL_EXPORTER_OTLP_*" \
             hermes_telemetry_ok
         hermes_status_json=$(curl -fsS --max-time 3 http://127.0.0.1:9120/api/status 2>/dev/null) || hermes_status_json=""
         hermes_webapp_status=$("$HOME/.local/bin/hermes" webapp --status 2>/dev/null) || hermes_webapp_status=""
