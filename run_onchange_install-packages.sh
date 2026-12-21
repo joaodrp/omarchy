@@ -21,6 +21,10 @@ repo=(
     googleworkspace-cli   # gws; Google Workspace CLI (Calendar, Gmail, Drive, ...)
     herdr-core            # hc; Herdr core runtime
     hermes-desktop        # native desktop app for Hermes Agent
+    # Hermes Agent Screen (isolated TigerVNC + Xfce desktop per bot; skips the
+    # xfce4 metapackage so screensaver/power/polkit daemons stay out).
+    tigervnc xfce4-panel xfwm4 xfdesktop xfce4-settings xfce4-terminal
+    xorg-xsetroot xorg-xset xorg-xdpyinfo xorg-xprop xorg-xauth xorg-setxkbmap
     grok-bot              # Grok Bot desktop agent
     go-yq                 # mikefarah/yq; the merge scripts edit TOML with it
     inter-font            # mapped over CSS system-ui / -apple-system
