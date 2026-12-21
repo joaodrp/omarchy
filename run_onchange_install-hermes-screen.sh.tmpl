@@ -1,0 +1,30 @@
+#!/bin/bash
+# Hermes Agent Screen (isolated TigerVNC + Xfce desktop per bot). Installed
+# only on the gateway host; skips the xfce4 metapackage so screensaver, power
+# and polkit daemons stay out.
+set -euo pipefail
+{{ if not (and (hasKey . "hermes_gateway") .hermes_gateway) -}}
+exit 0
+{{- else }}
+pkgs=(
+    tigervnc
+    xfce4-panel
+    xfwm4
+    xfdesktop
+    xfce4-settings
+    xfce4-terminal
+    xorg-xsetroot
+    xorg-xset
+    xorg-xdpyinfo
+    xorg-xprop
+    xorg-xauth
+    xorg-setxkbmap
+)
+
+omarchy pkg add "${pkgs[@]}"
+
+mapfile -t deps < <(pacman -Qdq "${pkgs[@]}" 2>/dev/null)
+if (( ${#deps[@]} )); then
+    sudo pacman -D --asexplicit "${deps[@]}" >/dev/null
+fi
+{{- end }}
