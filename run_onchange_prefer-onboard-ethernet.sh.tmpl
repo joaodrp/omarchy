@@ -1,0 +1,78 @@
+#!/bin/bash
+# Prefer onboard Ethernet over external (USB or Thunderbolt/PCIe hotplug dock)
+# Ethernet by giving external NICs route metric 200:
+#   onboard Ethernet (100) > external Ethernet (200) > USB Wi-Fi (300) > Wi-Fi (600).
+# External Ethernet stays connected for instant failover if onboard drops.
+set -e
+
+{{ template "install-root-file.sh" }}
+
+target=/etc/NetworkManager/dispatcher.d/10-prefer-onboard-ethernet
+
+content=$(cat <<'DISPATCHER'
+#!/bin/bash
+iface=$1
+action=$2
+
+[ "$action" = "up" ] || exit 0
+[ -n "${CONNECTION_UUID:-}" ] || exit 0
+[ ! -d "/sys/class/net/$iface/wireless" ] || exit 0
+[ "$(cat "/sys/class/net/$iface/type" 2>/dev/null)" = 1 ] || exit 0
+dev_path=$(readlink -f "/sys/class/net/$iface/device" 2>/dev/null) || exit 0
+case "$dev_path" in
+    /sys/devices/virtual/*|"") exit 0 ;;
+esac
+
+is_external_nic() {
+    local path=$1 dir base slot_addr slot_file
+    case "$path" in
+        *usb*) return 0 ;;
+    esac
+
+    local -a hotplug_slots=()
+    for slot_file in /sys/bus/pci/slots/*/address; do
+        [ -r "$slot_file" ] || continue
+        read -r slot_addr <"$slot_file" || continue
+        [ -n "$slot_addr" ] && hotplug_slots+=("$slot_addr")
+    done
+
+    dir=$path
+    while [ -n "$dir" ] && [ "$dir" != "/sys/devices" ] && [ "$dir" != "/" ]; do
+        if [ -r "$dir/removable" ] && [ "$(cat "$dir/removable" 2>/dev/null)" = "removable" ]; then
+            return 0
+        fi
+        if [ -r "$dir/untrusted" ] && [ "$(cat "$dir/untrusted" 2>/dev/null)" = "1" ]; then
+            return 0
+        fi
+        base=${dir##*/}
+        for slot_addr in "${hotplug_slots[@]}"; do
+            if [ "${base%.*}" = "$slot_addr" ]; then
+                return 0
+            fi
+        done
+        dir=${dir%/*}
+    done
+    return 1
+}
+
+v4=$(nmcli -g ipv4.route-metric connection show "$CONNECTION_UUID")
+v6=$(nmcli -g ipv6.route-metric connection show "$CONNECTION_UUID")
+
+if is_external_nic "$dev_path"; then
+    [ "$v4" = 200 ] && [ "$v6" = 200 ] && exit 0
+    want=200
+else
+    # Only reset profiles carrying the external metric (200) so custom
+    # per-network metrics stay intact.
+    [ "$v4" = 200 ] || [ "$v6" = 200 ] || exit 0
+    want=-1
+fi
+
+nmcli connection modify "$CONNECTION_UUID" ipv4.route-metric "$want" ipv6.route-metric "$want"
+nmcli device reapply "$iface"
+DISPATCHER
+)
+
+# NetworkManager silently skips dispatcher scripts that are not owned by root
+# or are group/other-writable.
+install_root_file "$target" 755 "$content"
