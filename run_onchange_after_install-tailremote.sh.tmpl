@@ -11,8 +11,8 @@
 # {{ include "dot_config/systemd/user/tailremote-host.service.d/10-no-serve.conf.tmpl" | sha256sum }}
 set -euo pipefail
 
-VERSION=2.3.1
-SHA256=8b7516acdf999e3bc3b0bc1aab8341b60e2678454341b31b8b2a3a08e94a8ee5
+VERSION=2.4.0
+SHA256=5ced337cd052c819bdeefd12664bc13cad2bb35e359671ba70739905372afb51
 
 if [[ $(pacman -Q tailremote 2>/dev/null) != "tailremote $VERSION-1" ]]; then
   dl=$(mktemp -d)
