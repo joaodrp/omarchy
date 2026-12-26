@@ -1,0 +1,29 @@
+{{- if and (hasKey . "openbot_server") .openbot_server -}}
+# OpenBot headless server via rootless Podman Quadlet.
+# Temporary container setup until upstream ships native Arch/Linux server packaging.
+# Network=host is required for OpenBot's local loopback RPC bridge and reaching
+# tailnet LLM endpoints via the host's Tailscale DNS and routes.
+[Unit]
+Description=OpenBot headless server (rootless Podman)
+
+[Container]
+ContainerName=openbot
+Image=ghcr.io/openbot-hub/openbot@sha256:3c19410e943a903476cdc123937eac1b8ffea4847d00feb3555fdecc99c7831e
+Network=host
+ShmSize=1g
+UserNS=keep-id:uid=1000,gid=1000
+Volume=openbot-data:/data
+Volume=%h/Obsidian/Personal:/data/Obsidian/Personal
+NoNewPrivileges=true
+SeccompProfile=%h/.config/openbot/seccomp.json
+StopTimeout=60
+
+[Service]
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=900
+TimeoutStopSec=70
+
+[Install]
+WantedBy=default.target
+{{ end -}}

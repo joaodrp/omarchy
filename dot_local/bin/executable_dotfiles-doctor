@@ -199,6 +199,17 @@ if [ -z "$upstream" ]; then
         check "Wake-on-LAN configured in NetworkManager" "chezmoi apply" \
             grep -q '^ethernet\.wake-on-lan=64$' /etc/NetworkManager/conf.d/10-wake-on-lan.conf
     fi
+    check "OpenBot desktop client installed" "chezmoi apply" \
+        bash -c '[ -x "$HOME/.local/bin/openbot-desktop" ] && [ -x "${XDG_DATA_HOME:-$HOME/.local/share}/openbot/current" ]'
+    if [ "$(chezmoi execute-template '{{ and (hasKey . "openbot_server") .openbot_server }}' 2>/dev/null)" = true ]; then
+        openbot_user="${USER:-$(id -un)}"
+        check "OpenBot server running (Podman Quadlet)" "systemctl --user restart openbot.service; journalctl --user -u openbot.service" \
+            systemctl --user is-active --quiet openbot.service
+        check "user linger enabled (OpenBot survives logout)" "sudo loginctl enable-linger $openbot_user" \
+            bash -c '[ "$(loginctl show-user "$1" -p Linger --value 2>/dev/null)" = yes ]' _ "$openbot_user"
+        check "OpenBot container can write Obsidian vault" "check UserNS=keep-id:uid=1000,gid=1000 in ~/.config/containers/systemd/openbot.container" \
+            podman exec openbot test -w /data/Obsidian/Personal
+    fi
     if [ "$(chezmoi execute-template '{{ and (hasKey . "hermes_gateway") .hermes_gateway }}' 2>/dev/null)" = true ]; then
         hermes_home="${HERMES_HOME:-$HOME/.hermes}"
         hermes_cfg="$hermes_home/config.yaml"
@@ -383,6 +394,7 @@ if [ -n "$src" ]; then
         fi
     done <<'PINS'
 LewisOrton/tailremote run_onchange_after_install-tailremote.sh.tmpl
+openbot-hub/openbot run_onchange_after_install-openbot.sh
 zzwong/rex-ox run_onchange_after_install-rex-ox.sh
 PINS
 fi

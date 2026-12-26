@@ -79,6 +79,9 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
    - Wake-on-LAN: `true` on wired desktops that should wake on a magic packet
    - Hermes gateway: `true` on the single always-on machine hosting the Hermes
      gateway and Webapp
+   - OpenBot server: `true` on the always-on machine hosting the OpenBot
+     headless server (rootless Podman Quadlet; enable user linger with
+     `sudo loginctl enable-linger "$USER"` so it survives logout)
 
    An agent has no TTY, so it asks the human and passes `--no-tty` with the
    exact prompt strings from `.chezmoi.toml.tmpl`:
@@ -95,6 +98,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
      --promptBool "Host a Rex server for your tailnet devices on tcp:7297=false" \
      --promptBool "Enable Wake-on-LAN on wired Ethernet=false" \
      --promptBool "Host the Hermes gateway and Webapp on this machine=false" \
+     --promptBool "Host the OpenBot headless server on this machine (rootless Podman)=false" \
      joaodrp/omarchy
    ```
 

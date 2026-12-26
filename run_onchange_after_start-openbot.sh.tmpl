@@ -1,0 +1,48 @@
+#!/bin/bash
+{{ if and (hasKey . "openbot_server") .openbot_server -}}
+# Install Podman if missing and reload/start the rootless OpenBot Quadlet.
+# Re-runs when the Quadlet unit or seccomp profile changes:
+# {{ include "dot_config/containers/systemd/openbot.container.tmpl" | sha256sum }}
+# {{ include "dot_config/openbot/seccomp.json.tmpl" | sha256sum }}
+set -euo pipefail
+
+if ! command -v podman >/dev/null 2>&1; then
+  omarchy pkg add podman
+  sudo pacman -D --asexplicit podman >/dev/null 2>&1 || true
+fi
+
+mkdir -p "$HOME/Obsidian/Personal"
+
+# Clean handoff from an ad-hoc OpenBot container to the Quadlet-managed
+# `openbot.service`. Refuse if an unrelated container holds the name `openbot`
+# or if `/data` is not backed by the persistent `openbot-data` volume.
+if ! systemctl --user -q is-active openbot.service 2>/dev/null &&
+  podman container exists openbot 2>/dev/null; then
+  img=$(podman inspect openbot --format '{{ "{{.Config.Image}}" }}' 2>/dev/null || true)
+  data_vol=$(podman inspect openbot --format '{{ "{{range .Mounts}}{{if eq .Destination \"/data\"}}{{.Name}}{{end}}{{end}}" }}' 2>/dev/null || true)
+  if [[ ! $img =~ ^ghcr\.io/openbot-hub/openbot(:|@|$) ]] || [[ $data_vol != openbot-data ]]; then
+    echo "start-openbot: refusing to replace container 'openbot' (image=$img, /data volume=$data_vol)" >&2
+    exit 1
+  fi
+  podman stop -t 60 openbot >/dev/null || true
+  podman rm openbot >/dev/null
+fi
+
+# Ensure `openbot-data` and all descendants are owned by host UID:GID
+# (container UID:GID 1000:1000 under UserNS=keep-id:uid=1000,gid=1000).
+if podman volume exists openbot-data 2>/dev/null; then
+  mp=$(podman volume inspect openbot-data --format '{{ "{{.Mountpoint}}" }}')
+  if [[ -d $mp ]] && [[ -n $(find "$mp" \( ! -user "$(id -u)" -o ! -group "$(id -g)" \) -print -quit 2>/dev/null) ]]; then
+    podman unshare chown -R 0:0 "$mp"
+  fi
+fi
+
+systemctl --user daemon-reload
+systemctl --user restart openbot.service
+{{ else -}}
+# Not hosting OpenBot server: stop a service left from an earlier opt-in.
+set -euo pipefail
+systemctl --user -q is-active openbot.service 2>/dev/null || exit 0
+systemctl --user daemon-reload
+systemctl --user stop openbot.service
+{{ end -}}
