@@ -6,12 +6,22 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sqlite3
 import subprocess
 import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+
+_CTRL_INLINE_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
+_CTRL_FULL_RE = re.compile(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]")
+
+
+def sanitize_terminal(text: str, *, multiline: bool = False) -> str:
+    if multiline:
+        return _CTRL_FULL_RE.sub(lambda m: f"\\x{ord(m.group(0)):02x}", text)
+    return _CTRL_INLINE_RE.sub(" ", text)
 
 
 def resolve_db_path(explicit: str | None) -> Path:
@@ -82,7 +92,6 @@ def load_agents(conn: sqlite3.Connection) -> tuple[dict[str, str], dict[str, str
         tid = a.get("threadId")
         if tid:
             by_thread[tid] = name
-    # Also map secondary threads from projection_agent_threads when present.
     try:
         for aid, tid in conn.execute("SELECT agent_id, thread_id FROM projection_agent_threads"):
             if tid not in by_thread and aid in by_id:
@@ -92,10 +101,14 @@ def load_agents(conn: sqlite3.Connection) -> tuple[dict[str, str], dict[str, str
     return by_thread, by_id
 
 
-def load_usage_by_turn(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+def load_usage_for_turns(conn: sqlite3.Connection, turn_ids: list[str]) -> dict[str, dict[str, Any]]:
+    if not turn_ids:
+        return {}
+    placeholders = ",".join("?" for _ in turn_ids)
     usage: dict[str, dict[str, Any]] = {}
     for turn_id, model, tjson in conn.execute(
-        "SELECT turn_id, model, tokens_json FROM agent_usage_records WHERE turn_id IS NOT NULL"
+        f"SELECT turn_id, model, tokens_json FROM agent_usage_records WHERE turn_id IN ({placeholders})",
+        turn_ids,
     ):
         toks = json.loads(tjson) if tjson else {}
         slot = usage.setdefault(
@@ -116,27 +129,50 @@ def fetch_turns(
     limit: int,
 ) -> list[dict[str, Any]]:
     by_thread, _ = load_agents(conn)
-    usage = load_usage_by_turn(conn)
-
-    rows = conn.execute(
-        "SELECT turn_id, thread_id, status, started_at, completed_at "
-        "FROM projection_turns ORDER BY rowid DESC"
-    ).fetchall()
-
-    results: list[dict[str, Any]] = []
     needle = agent_filter.lower() if agent_filter else None
-    for turn_id, thread_id, status, started_at, completed_at in rows:
-        if turn_filter and not turn_id.startswith(turn_filter):
-            continue
-        agent = by_thread.get(thread_id, thread_id)
+
+    if turn_filter:
+        rows = conn.execute(
+            "SELECT turn_id, thread_id, status, started_at, completed_at "
+            "FROM projection_turns WHERE turn_id LIKE ? ORDER BY rowid DESC",
+            (f"{turn_filter}%",),
+        ).fetchall()
+    elif needle:
+        matched_threads = [tid for tid, name in by_thread.items() if needle in name.lower()]
+        if not matched_threads:
+            return []
+        placeholders = ",".join("?" for _ in matched_threads)
+        rows = conn.execute(
+            f"SELECT turn_id, thread_id, status, started_at, completed_at "
+            f"FROM projection_turns WHERE thread_id IN ({placeholders}) ORDER BY rowid DESC LIMIT ?",
+            (*matched_threads, limit),
+        ).fetchall()
+    else:
+        rows = conn.execute(
+            "SELECT turn_id, thread_id, status, started_at, completed_at "
+            "FROM projection_turns ORDER BY rowid DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+
+    selected: list[tuple[str, str, str, str | None, str | None]] = []
+    for row in rows:
+        agent = by_thread.get(row[1], row[1])
         if needle and needle not in agent.lower():
             continue
+        selected.append(row)
+        if len(selected) >= limit:
+            break
 
+    usage = load_usage_for_turns(conn, [r[0] for r in selected])
+    results: list[dict[str, Any]] = []
+    for turn_id, thread_id, status, started_at, completed_at in selected:
+        agent = by_thread.get(thread_id, thread_id)
         t0, t1 = parse_ts(started_at), parse_ts(completed_at)
         dur = (t1 - t0).total_seconds() if (t0 and t1) else None
+        # Filter by (thread_id, turn_id) to hit the composite index.
         steps = conn.execute(
-            "SELECT COUNT(*) FROM projection_thread_messages WHERE turn_id=?",
-            (turn_id,),
+            "SELECT COUNT(*) FROM projection_thread_messages WHERE thread_id=? AND turn_id=?",
+            (thread_id, turn_id),
         ).fetchone()[0]
         u = usage.get(turn_id, {"model": "-", "uncachedInput": 0, "cachedInput": 0, "output": 0})
         results.append(
@@ -157,23 +193,28 @@ def fetch_turns(
                 },
             }
         )
-        if len(results) >= limit:
-            break
     return results
 
 
-def fetch_turn_steps(conn: sqlite3.Connection, turn_id: str) -> list[dict[str, Any]]:
+def fetch_turn_steps(
+    conn: sqlite3.Connection,
+    thread_id: str,
+    turn_id: str,
+    turn_started_at: str | None,
+) -> list[dict[str, Any]]:
     rows = conn.execute(
         "SELECT created_at, author, item_type, status, message_json "
-        "FROM projection_thread_messages WHERE turn_id=? ORDER BY rowid",
-        (turn_id,),
+        "FROM projection_thread_messages WHERE thread_id=? AND turn_id=? ORDER BY rowid",
+        (thread_id, turn_id),
     ).fetchall()
     steps: list[dict[str, Any]] = []
+    turn_start = parse_ts(turn_started_at)
     prev_ts: datetime | None = None
     for idx, (created_at, author, item_type, status, mj) in enumerate(rows):
         m = json.loads(mj) if mj else {}
         ts = parse_ts(created_at)
-        delta = round((ts - prev_ts).total_seconds(), 2) if (ts and prev_ts) else 0.0
+        msg_delta = round((ts - prev_ts).total_seconds(), 2) if (ts and prev_ts) else 0.0
+        since_start = round((ts - turn_start).total_seconds(), 2) if (ts and turn_start) else None
         if ts:
             prev_ts = ts
         kind = m.get("kind") or item_type or author or "step"
@@ -182,7 +223,8 @@ def fetch_turn_steps(conn: sqlite3.Connection, turn_id: str) -> list[dict[str, A
             {
                 "idx": idx,
                 "created_at": created_at,
-                "delta_s": delta,
+                "msg_delta_s": msg_delta,
+                "since_start_s": since_start,
                 "author": author,
                 "kind": kind,
                 "status": status,
@@ -202,31 +244,36 @@ def print_summary_table(turns: list[dict[str, Any]]) -> None:
     for t in turns:
         tok = t["tokens"]
         ts = (t["started_at"] or "")[:19].replace("T", " ")
+        agent = sanitize_terminal(t["agent"])[:21]
         print(
-            f"{t['turn_id'][:8]:10} {ts:19} {t['agent'][:21]:21} "
+            f"{t['turn_id'][:8]:10} {ts:19} {agent:21} "
             f"{fmt_dur(t['duration_s']):>7} {t['steps']:>5} "
             f"{fmt_tok(tok['uncached_in']):>7} {fmt_tok(tok['cached_in']):>7} "
-            f"{fmt_tok(tok['output']):>7} {t['status']}"
+            f"{fmt_tok(tok['output']):>7} {sanitize_terminal(str(t['status']))}"
         )
 
 
 def print_turn_detail(turn: dict[str, Any], steps: list[dict[str, Any]], full: bool) -> None:
     tok = turn["tokens"]
     print(
-        f"=== {turn['agent']} | turn={turn['turn_id'][:8]} | status={turn['status']} "
-        f"| dur={fmt_dur(turn['duration_s'])} | steps={turn['steps']} | model={turn['model']} ==="
+        f"=== {sanitize_terminal(turn['agent'])} | turn={turn['turn_id'][:8]} | status={sanitize_terminal(str(turn['status']))} "
+        f"| dur={fmt_dur(turn['duration_s'])} | steps={turn['steps']} | model={sanitize_terminal(str(turn['model']))} ==="
     )
     print(
         f"Tokens: uncached_in={fmt_tok(tok['uncached_in'])}  "
         f"cached_in={fmt_tok(tok['cached_in'])}  output={fmt_tok(tok['output'])}"
     )
+    print("Columns: idx | UTC time | msg-gap (since prev msg) | kind | text")
     print()
     for s in steps:
         ts = (s["created_at"] or "")[11:19]
-        gap = f"+{s['delta_s']:.1f}s"
-        flag = "  <-- SLOW" if s["delta_s"] >= 15.0 else ""
-        txt = s["text"] if full else s["text"].replace("\n", " ")[:150]
-        print(f"{s['idx']:3d} | {ts} | {gap:>7} | {s['kind'][:16]:16} | {txt}{flag}")
+        gap = f"+{s['msg_delta_s']:.1f}s"
+        flag = "  <-- SLOW" if s["msg_delta_s"] >= 15.0 else ""
+        kind = sanitize_terminal(str(s["kind"]))[:16]
+        txt = sanitize_terminal(s["text"], multiline=full)
+        if not full:
+            txt = txt[:150]
+        print(f"{s['idx']:3d} | {ts} | {gap:>7} | {kind:16} | {txt}{flag}")
 
 
 def main() -> int:
@@ -240,33 +287,39 @@ def main() -> int:
     args = ap.parse_args()
 
     db = resolve_db_path(args.db)
-    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True, isolation_level=None)
     try:
         detail_mode = bool(args.agent or args.turn)
         limit = args.last if args.last is not None else (1 if detail_mode else 15)
-        turns = fetch_turns(conn, args.agent, args.turn, limit)
 
-        if detail_mode:
-            payload = []
-            for t in turns:
-                steps = fetch_turn_steps(conn, t["turn_id"])
-                payload.append({**t, "trace": steps})
-            if args.as_json:
-                print(json.dumps(payload, indent=2))
-            else:
-                if not payload:
-                    print("No matching turns found.")
-                for i, item in enumerate(payload):
-                    if i:
-                        print()
-                    print_turn_detail(item, item["trace"], args.full)
-        else:
-            if args.as_json:
-                print(json.dumps(turns, indent=2))
-            else:
-                print_summary_table(turns)
+        # Collect turns, usage, and messages in one consistent read snapshot.
+        conn.execute("BEGIN DEFERRED")
+        try:
+            turns = fetch_turns(conn, args.agent, args.turn, limit)
+            payload = [
+                {**t, "trace": fetch_turn_steps(conn, t["thread_id"], t["turn_id"], t["started_at"])}
+                for t in turns
+            ] if detail_mode else []
+        finally:
+            conn.execute("COMMIT")
     finally:
         conn.close()
+
+    if detail_mode:
+        if args.as_json:
+            print(json.dumps(payload, indent=2))
+        else:
+            if not payload:
+                print("No matching turns found.")
+            for i, item in enumerate(payload):
+                if i:
+                    print()
+                print_turn_detail(item, item["trace"], args.full)
+    else:
+        if args.as_json:
+            print(json.dumps(turns, indent=2))
+        else:
+            print_summary_table(turns)
     return 0
 
 
