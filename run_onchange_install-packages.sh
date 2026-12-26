@@ -31,6 +31,7 @@ repo=(
     radare2               # disassembler, Windows PE files included
     rawmakase-bin         # RAW photo editor, Lightroom-compatible
     release-plz           # release automation for Rust crates
+    restic                # encrypted off-site backups (Backblaze B2)
     ruff                  # Python linter and formatter
     shellcheck            # shell script linter
     squashfs-tools        # unsquashfs reads AppImage icons for thumbnails
