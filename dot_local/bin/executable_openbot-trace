@@ -1,0 +1,274 @@
+#!/usr/bin/env python3
+"""Read-only trace inspector for OpenBot turns, thinking steps, timings, and tokens."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+
+def resolve_db_path(explicit: str | None) -> Path:
+    if explicit:
+        return Path(explicit).expanduser()
+    env_db = os.environ.get("OPENBOT_DB", "").strip()
+    if env_db:
+        return Path(env_db).expanduser()
+
+    candidates = [
+        Path.home() / ".local/share/containers/storage/volumes/openbot-data/_data/.config/OpenBot/openbot.db",
+        Path.home() / ".config/OpenBot/openbot.db",
+    ]
+    for path in candidates:
+        if path.is_file():
+            return path
+
+    try:
+        mp = subprocess.check_output(
+            ["podman", "volume", "inspect", "openbot-data", "--format", "{{.Mountpoint}}"],
+            stderr=subprocess.DEVNULL,
+            text=True,
+        ).strip()
+        if mp:
+            p = Path(mp) / ".config/OpenBot/openbot.db"
+            if p.is_file():
+                return p
+    except (FileNotFoundError, subprocess.SubprocessError):
+        pass
+
+    sys.exit("openbot-trace: could not find openbot.db (pass --db or set OPENBOT_DB)")
+
+
+def parse_ts(raw: str | None) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        return datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+
+
+def fmt_dur(secs: float | None) -> str:
+    if secs is None:
+        return "-"
+    if secs < 60:
+        return f"{secs:.1f}s"
+    m, s = divmod(int(secs), 60)
+    return f"{m}m{s:02d}s"
+
+
+def fmt_tok(n: int) -> str:
+    if n >= 1_000_000:
+        return f"{n / 1_000_000:.2f}M"
+    if n >= 1_000:
+        return f"{n / 1_000:.1f}K"
+    return str(n)
+
+
+def load_agents(conn: sqlite3.Connection) -> tuple[dict[str, str], dict[str, str]]:
+    """Return (thread_id -> agent_name, agent_id -> agent_name)."""
+    by_thread: dict[str, str] = {}
+    by_id: dict[str, str] = {}
+    for aid, aj in conn.execute("SELECT agent_id, agent_json FROM projection_agents"):
+        a = json.loads(aj)
+        name = a.get("name", aid)
+        by_id[aid] = name
+        tid = a.get("threadId")
+        if tid:
+            by_thread[tid] = name
+    # Also map secondary threads from projection_agent_threads when present.
+    try:
+        for aid, tid in conn.execute("SELECT agent_id, thread_id FROM projection_agent_threads"):
+            if tid not in by_thread and aid in by_id:
+                by_thread[tid] = by_id[aid]
+    except sqlite3.OperationalError:
+        pass
+    return by_thread, by_id
+
+
+def load_usage_by_turn(conn: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+    usage: dict[str, dict[str, Any]] = {}
+    for turn_id, model, tjson in conn.execute(
+        "SELECT turn_id, model, tokens_json FROM agent_usage_records WHERE turn_id IS NOT NULL"
+    ):
+        toks = json.loads(tjson) if tjson else {}
+        slot = usage.setdefault(
+            turn_id,
+            {"model": model, "uncachedInput": 0, "cachedInput": 0, "output": 0},
+        )
+        slot["model"] = model or slot["model"]
+        slot["uncachedInput"] += int(toks.get("uncachedInput") or 0)
+        slot["cachedInput"] += int(toks.get("cachedInput") or 0)
+        slot["output"] += int(toks.get("output") or 0)
+    return usage
+
+
+def fetch_turns(
+    conn: sqlite3.Connection,
+    agent_filter: str | None,
+    turn_filter: str | None,
+    limit: int,
+) -> list[dict[str, Any]]:
+    by_thread, _ = load_agents(conn)
+    usage = load_usage_by_turn(conn)
+
+    rows = conn.execute(
+        "SELECT turn_id, thread_id, status, started_at, completed_at "
+        "FROM projection_turns ORDER BY rowid DESC"
+    ).fetchall()
+
+    results: list[dict[str, Any]] = []
+    needle = agent_filter.lower() if agent_filter else None
+    for turn_id, thread_id, status, started_at, completed_at in rows:
+        if turn_filter and not turn_id.startswith(turn_filter):
+            continue
+        agent = by_thread.get(thread_id, thread_id)
+        if needle and needle not in agent.lower():
+            continue
+
+        t0, t1 = parse_ts(started_at), parse_ts(completed_at)
+        dur = (t1 - t0).total_seconds() if (t0 and t1) else None
+        steps = conn.execute(
+            "SELECT COUNT(*) FROM projection_thread_messages WHERE turn_id=?",
+            (turn_id,),
+        ).fetchone()[0]
+        u = usage.get(turn_id, {"model": "-", "uncachedInput": 0, "cachedInput": 0, "output": 0})
+        results.append(
+            {
+                "turn_id": turn_id,
+                "thread_id": thread_id,
+                "agent": agent,
+                "status": status,
+                "started_at": started_at,
+                "completed_at": completed_at,
+                "duration_s": round(dur, 2) if dur is not None else None,
+                "steps": steps,
+                "model": u["model"],
+                "tokens": {
+                    "uncached_in": u["uncachedInput"],
+                    "cached_in": u["cachedInput"],
+                    "output": u["output"],
+                },
+            }
+        )
+        if len(results) >= limit:
+            break
+    return results
+
+
+def fetch_turn_steps(conn: sqlite3.Connection, turn_id: str) -> list[dict[str, Any]]:
+    rows = conn.execute(
+        "SELECT created_at, author, item_type, status, message_json "
+        "FROM projection_thread_messages WHERE turn_id=? ORDER BY rowid",
+        (turn_id,),
+    ).fetchall()
+    steps: list[dict[str, Any]] = []
+    prev_ts: datetime | None = None
+    for idx, (created_at, author, item_type, status, mj) in enumerate(rows):
+        m = json.loads(mj) if mj else {}
+        ts = parse_ts(created_at)
+        delta = round((ts - prev_ts).total_seconds(), 2) if (ts and prev_ts) else 0.0
+        if ts:
+            prev_ts = ts
+        kind = m.get("kind") or item_type or author or "step"
+        text = m.get("text") or m.get("summary") or ""
+        steps.append(
+            {
+                "idx": idx,
+                "created_at": created_at,
+                "delta_s": delta,
+                "author": author,
+                "kind": kind,
+                "status": status,
+                "text": text,
+            }
+        )
+    return steps
+
+
+def print_summary_table(turns: list[dict[str, Any]]) -> None:
+    if not turns:
+        print("No matching turns found.")
+        return
+    hdr = f"{'TURN':10} {'STARTED (UTC)':19} {'AGENT':21} {'DUR':>7} {'STEPS':>5} {'IN':>7} {'CACHED':>7} {'OUT':>7} {'STATUS'}"
+    print(hdr)
+    print("-" * len(hdr))
+    for t in turns:
+        tok = t["tokens"]
+        ts = (t["started_at"] or "")[:19].replace("T", " ")
+        print(
+            f"{t['turn_id'][:8]:10} {ts:19} {t['agent'][:21]:21} "
+            f"{fmt_dur(t['duration_s']):>7} {t['steps']:>5} "
+            f"{fmt_tok(tok['uncached_in']):>7} {fmt_tok(tok['cached_in']):>7} "
+            f"{fmt_tok(tok['output']):>7} {t['status']}"
+        )
+
+
+def print_turn_detail(turn: dict[str, Any], steps: list[dict[str, Any]], full: bool) -> None:
+    tok = turn["tokens"]
+    print(
+        f"=== {turn['agent']} | turn={turn['turn_id'][:8]} | status={turn['status']} "
+        f"| dur={fmt_dur(turn['duration_s'])} | steps={turn['steps']} | model={turn['model']} ==="
+    )
+    print(
+        f"Tokens: uncached_in={fmt_tok(tok['uncached_in'])}  "
+        f"cached_in={fmt_tok(tok['cached_in'])}  output={fmt_tok(tok['output'])}"
+    )
+    print()
+    for s in steps:
+        ts = (s["created_at"] or "")[11:19]
+        gap = f"+{s['delta_s']:.1f}s"
+        flag = "  <-- SLOW" if s["delta_s"] >= 15.0 else ""
+        txt = s["text"] if full else s["text"].replace("\n", " ")[:150]
+        print(f"{s['idx']:3d} | {ts} | {gap:>7} | {s['kind'][:16]:16} | {txt}{flag}")
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("agent", nargs="?", help="Filter by agent name (substring, case-insensitive)")
+    ap.add_argument("--turn", help="Inspect a specific turn ID prefix")
+    ap.add_argument("--last", type=int, default=None, help="Number of turns to show (default: 15 summary, 1 detail)")
+    ap.add_argument("--full", action="store_true", help="Do not truncate step text")
+    ap.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON output")
+    ap.add_argument("--db", help="Explicit path to openbot.db")
+    args = ap.parse_args()
+
+    db = resolve_db_path(args.db)
+    conn = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        detail_mode = bool(args.agent or args.turn)
+        limit = args.last if args.last is not None else (1 if detail_mode else 15)
+        turns = fetch_turns(conn, args.agent, args.turn, limit)
+
+        if detail_mode:
+            payload = []
+            for t in turns:
+                steps = fetch_turn_steps(conn, t["turn_id"])
+                payload.append({**t, "trace": steps})
+            if args.as_json:
+                print(json.dumps(payload, indent=2))
+            else:
+                if not payload:
+                    print("No matching turns found.")
+                for i, item in enumerate(payload):
+                    if i:
+                        print()
+                    print_turn_detail(item, item["trace"], args.full)
+        else:
+            if args.as_json:
+                print(json.dumps(turns, indent=2))
+            else:
+                print_summary_table(turns)
+    finally:
+        conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
