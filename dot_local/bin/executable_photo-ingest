@@ -1,0 +1,191 @@
+#!/usr/bin/env python3
+"""Copy photos/videos from a camera SD card into ~/Photos/Inbox/YYYY-MM-DD/.
+
+Read-only on the source card. Prefixes filenames with YYYYMMDD_ to prevent
+counter-rollover collisions, skips JPEGs that have a paired RAW in the same
+folder (unless --include-jpg), and skips files already present in Inbox or
+Library.
+"""
+
+import argparse
+import getpass
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+
+try:
+    from PIL import Image
+except ImportError:
+    Image = None
+
+RAW_EXTS = {
+    ".nef", ".dng", ".arw", ".cr2", ".cr3", ".raf",
+    ".orf", ".rw2", ".pef", ".srw", ".3fr",
+}
+VIDEO_EXTS = {".mov", ".mp4"}
+JPG_EXTS = {".jpg", ".jpeg"}
+DATE_PREFIX_RE = re.compile(r"^\d{8}_")
+
+
+def capture_date(path: Path) -> str:
+    ext = path.suffix.lower()
+    if ext in RAW_EXTS and shutil.which("dcraw"):
+        res = subprocess.run(
+            ["dcraw", "-i", "-v", str(path)],
+            capture_output=True, text=True, check=False,
+        )
+        for line in res.stdout.splitlines():
+            if line.startswith("Timestamp:"):
+                raw_ts = line.split(":", 1)[1].strip()
+                try:
+                    return datetime.strptime(raw_ts, "%a %b %d %H:%M:%S %Y").strftime("%Y-%m-%d")
+                except ValueError:
+                    break
+    elif ext in JPG_EXTS and Image is not None:
+        try:
+            with Image.open(path) as im:
+                exif = im.getexif()
+                for raw_dt in (exif.get_ifd(0x8769).get(36867), exif.get(306)):
+                    if isinstance(raw_dt, str) and len(raw_dt) >= 10:
+                        try:
+                            return datetime.strptime(raw_dt[:10], "%Y:%m:%d").strftime("%Y-%m-%d")
+                        except ValueError:
+                            continue
+        except (OSError, ValueError, KeyError, AttributeError) as exc:
+            print(f"photo-ingest: EXIF fallback to mtime for {path.name}: {exc}", file=sys.stderr)
+    return datetime.fromtimestamp(path.stat().st_mtime).strftime("%Y-%m-%d")
+
+
+def find_default_source() -> Path:
+    user = os.environ.get("USER") or getpass.getuser()
+    media_root = Path("/run/media") / user
+    candidates = sorted(media_root.glob("*/DCIM")) if media_root.is_dir() else []
+    if len(candidates) == 1:
+        return candidates[0]
+    if not candidates:
+        sys.exit(f"photo-ingest: no SD card DCIM found under {media_root}; pass a source path")
+    listed = "\n  ".join(str(c) for c in candidates)
+    sys.exit(f"photo-ingest: multiple DCIM folders found; pass one explicitly:\n  {listed}")
+
+
+def already_imported(filename: str, size: int, date_str: str, inbox: Path, library: Path) -> bool:
+    inbox_candidate = inbox / date_str / filename
+    if inbox_candidate.is_file() and inbox_candidate.stat().st_size == size:
+        return True
+    year_dir = library / date_str[:4]
+    if year_dir.is_dir():
+        for folder in year_dir.glob(f"{date_str}*"):
+            candidate = folder / filename
+            if candidate.is_file() and candidate.stat().st_size == size:
+                return True
+    return False
+
+
+def unique_dest(dest_dir: Path, filename: str, planned: set[Path]) -> Path:
+    candidate = dest_dir / filename
+    if not candidate.exists() and candidate not in planned:
+        return candidate
+    stem = Path(filename).stem
+    suffix = Path(filename).suffix
+    n = 2
+    while True:
+        candidate = dest_dir / f"{stem}_{n}{suffix}"
+        if not candidate.exists() and candidate not in planned:
+            return candidate
+        n += 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Ingest camera media into ~/Photos/Inbox/YYYY-MM-DD/")
+    parser.add_argument("source", nargs="?", type=Path, help="Source folder (default: auto-detect SD card DCIM)")
+    parser.add_argument("-n", "--dry-run", action="store_true", help="Show what would be copied without writing")
+    parser.add_argument("--include-jpg", action="store_true", help="Also copy JPEGs that have a paired RAW")
+    args = parser.parse_args()
+
+    photos_dir = Path(os.environ.get("PHOTOS_DIR", Path.home() / "Photos"))
+    inbox = photos_dir / "Inbox"
+    library = photos_dir / "Library"
+    exports = photos_dir / "Exports"
+
+    source = args.source.expanduser() if args.source else find_default_source()
+    if not source.is_dir():
+        sys.exit(f"photo-ingest: source is not a directory: {source}")
+
+    if not args.dry_run:
+        for d in (inbox, library, exports):
+            d.mkdir(parents=True, exist_ok=True)
+
+    copied = 0
+    copied_bytes = 0
+    skipped_existing = 0
+    skipped_paired_jpg = 0
+    by_date: dict[str, int] = {}
+    planned: set[Path] = set()
+
+    for dirpath, dirnames, filenames in os.walk(source):
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith("."))
+        folder = Path(dirpath)
+        visible = [f for f in sorted(filenames) if not f.startswith(".")]
+        raw_stems = {
+            Path(f).stem.upper()
+            for f in visible
+            if Path(f).suffix.lower() in RAW_EXTS and not (folder / f).is_symlink()
+        }
+        for name in visible:
+            src = folder / name
+            if src.is_symlink() or not src.is_file():
+                continue
+            ext = src.suffix.lower()
+            if ext in JPG_EXTS:
+                if not args.include_jpg and src.stem.upper() in raw_stems:
+                    skipped_paired_jpg += 1
+                    continue
+            elif ext not in RAW_EXTS and ext not in VIDEO_EXTS:
+                continue
+
+            date_str = capture_date(src)
+            prefix = date_str.replace("-", "") + "_"
+            dest_name = name if DATE_PREFIX_RE.match(name) else prefix + name
+            size = src.stat().st_size
+
+            if already_imported(dest_name, size, date_str, inbox, library):
+                skipped_existing += 1
+                continue
+
+            dest_dir = inbox / date_str
+            dest = unique_dest(dest_dir, dest_name, planned)
+            planned.add(dest)
+            if args.dry_run:
+                print(f"[dry-run] {src} -> {dest}")
+            else:
+                dest_dir.mkdir(parents=True, exist_ok=True)
+                tmp = dest_dir / f".{dest.name}.tmp.{os.getpid()}"
+                try:
+                    shutil.copy2(src, tmp)
+                    if tmp.stat().st_size != size:
+                        raise OSError(f"size mismatch after copy: {tmp}")
+                    os.replace(tmp, dest)
+                except BaseException:
+                    tmp.unlink(missing_ok=True)
+                    raise
+
+            copied += 1
+            copied_bytes += size
+            by_date[date_str] = by_date.get(date_str, 0) + 1
+
+    gib = copied_bytes / (1024 ** 3)
+    verb = "Would copy" if args.dry_run else "Copied"
+    print(f"{verb} {copied} files ({gib:.2f} GiB) into {inbox}")
+    for d in sorted(by_date):
+        print(f"  {d}: {by_date[d]}")
+    if skipped_existing or skipped_paired_jpg:
+        print(f"Skipped: {skipped_existing} already imported, {skipped_paired_jpg} paired JPGs")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

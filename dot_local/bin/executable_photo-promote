@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Move culled shoots from ~/Photos/Inbox/ to ~/Photos/Library/YYYY/YYYY-MM-DD[_slug]/.
+
+Moves media files together with matching sidecars (.xmp, .rrdata, .pp3, .dop),
+removes orphaned sidecars whose photo was deleted during culling, refuses to
+overwrite existing files in Library, and removes empty Inbox folders.
+"""
+
+import argparse
+import os
+import re
+import shutil
+import sys
+from pathlib import Path
+
+SIDECAR_EXTS = {".xmp", ".rrdata", ".pp3", ".dop"}
+DATE_FOLDER_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:_([a-z0-9-]+))?$")
+SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+def sidecar_is_live(path: Path, live_names: set[str], live_stems: set[str]) -> bool:
+    """Match both foo.xmp (against stems) and foo.NEF.xmp (against full names)."""
+    name = path.name
+    low = name.lower()
+    for ext in SIDECAR_EXTS:
+        if low.endswith(ext):
+            base = name[:-len(ext)].upper()
+            return base in live_names or base in live_stems
+    return False
+
+
+def promote_folder(src_dir: Path, slug: str | None, library: Path, dry_run: bool) -> None:
+    m = DATE_FOLDER_RE.match(src_dir.name)
+    if not m:
+        sys.exit(f"photo-promote: folder name must start with YYYY-MM-DD: {src_dir.name}")
+    year, month, day, existing_slug = m.groups()
+    final_slug = slug if slug is not None else existing_slug
+    if final_slug is not None and not SLUG_RE.match(final_slug):
+        sys.exit(f"photo-promote: slug must be lowercase kebab-case (a-z, 0-9, -): {final_slug}")
+
+    dest_name = f"{year}-{month}-{day}_{final_slug}" if final_slug else f"{year}-{month}-{day}"
+    dest_dir = library / year / dest_name
+
+    entries = sorted(p for p in src_dir.iterdir() if p.is_file() and not p.name.startswith("."))
+    media_files = [p for p in entries if p.suffix.lower() not in SIDECAR_EXTS]
+    sidecar_files = [p for p in entries if p.suffix.lower() in SIDECAR_EXTS]
+    live_names = {p.name.upper() for p in media_files}
+    live_stems = {p.stem.upper() for p in media_files}
+
+    orphans = [p for p in sidecar_files if not sidecar_is_live(p, live_names, live_stems)]
+    to_move = media_files + [p for p in sidecar_files if sidecar_is_live(p, live_names, live_stems)]
+
+    collisions = [p.name for p in to_move if (dest_dir / p.name).exists()]
+    if collisions:
+        sample = ", ".join(collisions[:5])
+        sys.exit(f"photo-promote: refusing to overwrite existing file(s) in {dest_dir}: {sample}")
+
+    if dry_run:
+        print(f"[dry-run] {src_dir} -> {dest_dir} ({len(media_files)} media, {len(to_move) - len(media_files)} sidecars, {len(orphans)} orphan sidecars to drop)")
+        return
+
+    if to_move:
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        for p in to_move:
+            shutil.move(str(p), str(dest_dir / p.name))
+
+    for orphan in orphans:
+        orphan.unlink()
+
+    if not src_dir.is_symlink() and not any(src_dir.iterdir()):
+        src_dir.rmdir()
+
+    print(f"Promoted {src_dir.name} -> {dest_dir} ({len(media_files)} media, {len(to_move) - len(media_files)} sidecars, dropped {len(orphans)} orphan sidecars)")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Promote culled Inbox folders into ~/Photos/Library/")
+    parser.add_argument("folder", nargs="?", help="Folder name inside ~/Photos/Inbox (e.g. 2026-12-24)")
+    parser.add_argument("slug", nargs="?", help="Optional lowercase kebab-case slug (e.g. christmas-eve)")
+    parser.add_argument("--all", action="store_true", help="Promote all YYYY-MM-DD folders in ~/Photos/Inbox")
+    parser.add_argument("-n", "--dry-run", action="store_true", help="Preview without moving files")
+    args = parser.parse_args()
+
+    photos_dir = Path(os.environ.get("PHOTOS_DIR", Path.home() / "Photos"))
+    inbox = photos_dir / "Inbox"
+    library = photos_dir / "Library"
+
+    if args.all:
+        if args.folder or args.slug:
+            sys.exit("photo-promote: --all cannot be combined with folder/slug arguments")
+        if not inbox.is_dir():
+            print("photo-promote: Inbox is empty")
+            return 0
+        dirs = sorted(p for p in inbox.iterdir() if p.is_dir() and DATE_FOLDER_RE.match(p.name))
+        if not dirs:
+            print("photo-promote: no YYYY-MM-DD folders in Inbox")
+            return 0
+        for d in dirs:
+            promote_folder(d, None, library, args.dry_run)
+        return 0
+
+    if not args.folder:
+        parser.error("pass a folder name inside ~/Photos/Inbox or --all")
+
+    src_dir = inbox / args.folder
+    if not src_dir.is_dir():
+        src_dir = Path(args.folder)
+    if not src_dir.is_dir():
+        sys.exit(f"photo-promote: folder not found: {args.folder}")
+
+    promote_folder(src_dir, args.slug, library, args.dry_run)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
