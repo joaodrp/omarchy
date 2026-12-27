@@ -27,6 +27,7 @@ repo=(
     iperf3                # throughput and UDP-loss tests between hosts
     just                  # command runner for project justfiles
     mosh                  # roaming-resilient shells over Tailscale
+    perl-image-exiftool   # exiftool; EXIF/IPTC/XMP metadata for RAWs and video
     qemu-base edk2-ovmf qemu-hw-usb-host   # headless VMs, UEFI firmware, USB passthrough
     radare2               # disassembler, Windows PE files included
     rawmakase-bin         # RAW photo editor, Lightroom-compatible
