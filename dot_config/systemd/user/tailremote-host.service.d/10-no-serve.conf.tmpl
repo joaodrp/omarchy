@@ -5,4 +5,6 @@
 [Service]
 ExecStart=
 ExecStart=/usr/bin/tailremote up --no-serve
+# Keep sandboxing dropped upstream for GNOME's PAM unlock (unused on Hyprland).
+NoNewPrivileges=yes
 {{ end -}}
