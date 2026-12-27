@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Move culled shoots from ~/Photos/Inbox/ to ~/Photos/Library/YYYY/YYYY-MM-DD[_slug]/.
 
-Moves media files together with matching sidecars (.xmp, .rrdata, .pp3, .dop),
-removes orphaned sidecars whose photo was deleted during culling, refuses to
-overwrite existing files in Library, and removes empty Inbox folders.
+Moves media files together with matching sidecars (.xmp, .gcd, .rrdata, .pp3,
+.dop), removes orphaned sidecars whose photo was deleted during culling, drops
+greycard's rejects/ subfolder by default (use --keep-rejects to retain it),
+refuses to overwrite existing files in Library, and removes empty Inbox folders.
 """
 
 import argparse
@@ -13,7 +14,7 @@ import shutil
 import sys
 from pathlib import Path
 
-SIDECAR_EXTS = {".xmp", ".rrdata", ".pp3", ".dop"}
+SIDECAR_EXTS = {".xmp", ".gcd", ".rrdata", ".pp3", ".dop"}
 DATE_FOLDER_RE = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:_([a-z0-9-]+))?$")
 SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
@@ -29,7 +30,13 @@ def sidecar_is_live(path: Path, live_names: set[str], live_stems: set[str]) -> b
     return False
 
 
-def promote_folder(src_dir: Path, slug: str | None, library: Path, dry_run: bool) -> None:
+def promote_folder(
+    src_dir: Path,
+    slug: str | None,
+    library: Path,
+    dry_run: bool,
+    keep_rejects: bool,
+) -> None:
     m = DATE_FOLDER_RE.match(src_dir.name)
     if not m:
         sys.exit(f"photo-promote: folder name must start with YYYY-MM-DD: {src_dir.name}")
@@ -50,13 +57,22 @@ def promote_folder(src_dir: Path, slug: str | None, library: Path, dry_run: bool
     orphans = [p for p in sidecar_files if not sidecar_is_live(p, live_names, live_stems)]
     to_move = media_files + [p for p in sidecar_files if sidecar_is_live(p, live_names, live_stems)]
 
+    rejects_dir = src_dir / "rejects"
+    drop_rejects = not keep_rejects and rejects_dir.is_dir() and not rejects_dir.is_symlink()
+    reject_count = sum(1 for p in rejects_dir.rglob("*") if p.is_file()) if drop_rejects else 0
+
     collisions = [p.name for p in to_move if (dest_dir / p.name).exists()]
     if collisions:
         sample = ", ".join(collisions[:5])
         sys.exit(f"photo-promote: refusing to overwrite existing file(s) in {dest_dir}: {sample}")
 
+    reject_note = f", dropping rejects/ ({reject_count} files)" if drop_rejects else ""
     if dry_run:
-        print(f"[dry-run] {src_dir} -> {dest_dir} ({len(media_files)} media, {len(to_move) - len(media_files)} sidecars, {len(orphans)} orphan sidecars to drop)")
+        print(
+            f"[dry-run] {src_dir} -> {dest_dir} "
+            f"({len(media_files)} media, {len(to_move) - len(media_files)} sidecars, "
+            f"{len(orphans)} orphan sidecars to drop{reject_note})"
+        )
         return
 
     if to_move:
@@ -67,10 +83,18 @@ def promote_folder(src_dir: Path, slug: str | None, library: Path, dry_run: bool
     for orphan in orphans:
         orphan.unlink()
 
+    if drop_rejects:
+        shutil.rmtree(rejects_dir)
+
     if not src_dir.is_symlink() and not any(src_dir.iterdir()):
         src_dir.rmdir()
 
-    print(f"Promoted {src_dir.name} -> {dest_dir} ({len(media_files)} media, {len(to_move) - len(media_files)} sidecars, dropped {len(orphans)} orphan sidecars)")
+    dropped_reject_note = f", dropped rejects/ ({reject_count} files)" if drop_rejects else ""
+    print(
+        f"Promoted {src_dir.name} -> {dest_dir} "
+        f"({len(media_files)} media, {len(to_move) - len(media_files)} sidecars, "
+        f"dropped {len(orphans)} orphan sidecars{dropped_reject_note})"
+    )
 
 
 def main() -> int:
@@ -78,7 +102,8 @@ def main() -> int:
     parser.add_argument("folder", nargs="?", help="Folder name inside ~/Photos/Inbox (e.g. 2026-12-24)")
     parser.add_argument("slug", nargs="?", help="Optional lowercase kebab-case slug (e.g. christmas-eve)")
     parser.add_argument("--all", action="store_true", help="Promote all YYYY-MM-DD folders in ~/Photos/Inbox")
-    parser.add_argument("-n", "--dry-run", action="store_true", help="Preview without moving files")
+    parser.add_argument("--keep-rejects", action="store_true", help="Keep greycard's rejects/ subfolder in Inbox")
+    parser.add_argument("-n", "--dry-run", action="store_true", help="Preview without moving or deleting files")
     args = parser.parse_args()
 
     photos_dir = Path(os.environ.get("PHOTOS_DIR", Path.home() / "Photos"))
@@ -96,7 +121,7 @@ def main() -> int:
             print("photo-promote: no YYYY-MM-DD folders in Inbox")
             return 0
         for d in dirs:
-            promote_folder(d, None, library, args.dry_run)
+            promote_folder(d, None, library, args.dry_run, args.keep_rejects)
         return 0
 
     if not args.folder:
@@ -108,7 +133,7 @@ def main() -> int:
     if not src_dir.is_dir():
         sys.exit(f"photo-promote: folder not found: {args.folder}")
 
-    promote_folder(src_dir, args.slug, library, args.dry_run)
+    promote_folder(src_dir, args.slug, library, args.dry_run, args.keep_rejects)
     return 0
 
 
