@@ -105,8 +105,19 @@ if [ -z "$upstream" ]; then
         bash -c '[ "$(omarchy-default-dictation 2>/dev/null)" = superwhisper ]'
     check "superwhisper running" "omarchy install dictation superwhisper --background" \
         systemctl --user is-active --quiet superwhisper
+    # Rex and SSH shells do not inherit HYPRLAND_INSTANCE_SIGNATURE; pull it
+    # from the systemd user environment when absent.
+    cleanup_mode_ok() {
+        local sig=${HYPRLAND_INSTANCE_SIGNATURE:-}
+        [ -n "$sig" ] || sig=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^HYPRLAND_INSTANCE_SIGNATURE=//p')
+        if [ -n "$sig" ]; then
+            HYPRLAND_INSTANCE_SIGNATURE=$sig hypr-cleanup-mode config --json
+        else
+            hypr-cleanup-mode config --json
+        fi
+    }
     check "cleanup mode ready (shortcut and bar broom)" "gh auth login, then chezmoi apply" \
-        hypr-cleanup-mode config --json
+        cleanup_mode_ok
     if omarchy-hw-fingerprint 2>/dev/null; then
         check "fingerprint enrolled" "omarchy-setup-security-fingerprint" \
             test -f /etc/pam.d/omarchy-lock-fingerprint
