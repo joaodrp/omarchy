@@ -404,6 +404,7 @@ if [ -n "$src" ]; then
                 "review https://github.com/$repo/compare/v$pin...v$latest for security and compatibility, then bump VERSION and SHA256 in $file"
         fi
     done <<'PINS'
+CyberTimon/RapidRAW run_onchange_after_install-rapidraw.sh
 LewisOrton/tailremote run_onchange_after_install-tailremote.sh.tmpl
 openbot-hub/openbot run_onchange_after_install-openbot.sh
 zzwong/rex-ox run_onchange_after_install-rex-ox.sh
