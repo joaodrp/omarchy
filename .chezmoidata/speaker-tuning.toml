@@ -4,5 +4,5 @@
 [speaker_tuning]
 product = "Laptop 13 Pro (Intel Core Ultra Series 3)"
 converter = "antoinecellerier/speaker-tuning-to-easyeffects"
-converter_tag = "v2026.11.1"
-converter_commit = "f37f847d2f3e9e7dcb52448e7199e2523627ead4"
+converter_tag = "v2026.12"
+converter_commit = "a582d3c2e25b580ab17ce9ec2389253aee277247"
