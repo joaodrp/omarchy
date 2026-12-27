@@ -5,8 +5,8 @@
 # flags new releases.
 set -euo pipefail
 
-VERSION=0.96.5
-SHA256=c2818897d3953b3f64c77fbf917a037ed7ffec1730367c530d093fbf6a5e5a9d
+VERSION=0.96.8
+SHA256=e238edeab33469ba4690f5210ff8863f013976b5e6f4cce3c1b17cb578f1b452
 
 arch=$(uname -m)
 if [[ $arch != x86_64 ]]; then

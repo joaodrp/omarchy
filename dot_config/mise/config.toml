@@ -4,7 +4,7 @@
 # Pinned: third-party and privileged; bump after reviewing the release.
 "cargo:controld-cli" = "0.4.2"
 # Pinned: third-party and privileged; bump after reviewing the release.
-"cargo:unifly" = "0.15.0"
+"cargo:unifly" = "0.18.0"
 # open-360-link-ctl, the Insta360 Link widget's backend; not on crates.io.
 # Pinned (v0.1.5): third-party, controls the webcam; bump after reviewing the diff.
 "cargo:https://github.com/lucasoskorep/open-360-link" = { version = "rev:bbdcde3f0f74cb9ab68c7f45fa99a8cb253f73a6", crate = "open-360-link-cli" }
@@ -14,18 +14,18 @@ java = "lts"
 node = "lts"
 # Pinned (holds API keys); under mise's download threshold, verified as Brave's own with provenance.
 "npm:@brave/brave-search-cli" = { version = "1.8.0", allow_low_downloads = true }
-# Pinned: holds Todoist credentials and writes agent skills; bump after reviewing the release.
-"npm:@doist/todoist-cli" = "5.12.2"
 # Pinned (holds API token); under mise's download threshold, verified as Readwise's own with provenance.
 "npm:@readwise/cli" = { version = "0.5.11", allow_low_downloads = true }
+# Pinned: holds Todoist credentials and writes agent skills; bump after reviewing the release.
+"npm:@todoist/cli" = "8.1.1"
 # Pinned: third-party and privileged; bump after reviewing the release.
-"npm:agent-browser" = "0.45.0"
+"npm:agent-browser" = "0.45.1"
 "npm:defuddle" = "latest"
 # Pinned (holds Obsidian Sync credentials); official obsidianmd/obsidian-headless CLI.
 "npm:obsidian-headless" = { version = "0.0.14", allow_builds = ["better-sqlite3"] }
 "npm:pnpm" = "latest"
 # Pinned: third-party and privileged; bump after reviewing the release.
-"pipx:hypruse" = "0.16.1"
+"pipx:hypruse" = "0.17.0"
 ruby = "latest"
 zig = "latest"
 zls = "latest"
