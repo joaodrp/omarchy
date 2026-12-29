@@ -25,6 +25,7 @@ repo=(
     inter-font            # mapped over CSS system-ui / -apple-system
     iperf3                # throughput and UDP-loss tests between hosts
     just                  # command runner for project justfiles
+    libgphoto2            # USB camera tethering driver for RapidRAW
     mosh                  # roaming-resilient shells over Tailscale
     perl-image-exiftool   # exiftool; EXIF/IPTC/XMP metadata for RAWs and video
     qemu-base edk2-ovmf qemu-hw-usb-host   # headless VMs, UEFI firmware, USB passthrough

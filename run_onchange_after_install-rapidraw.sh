@@ -1,10 +1,11 @@
 #!/bin/bash
-# RapidRAW, installed per user from its pinned GitHub release AppImage and
-# verified against SHA-256. `dotfiles-doctor --upstream` flags new releases.
+# RapidRAW (tethering build, dynamically linked against libgphoto2), installed
+# per user from its pinned GitHub release AppImage and verified against SHA-256.
+# `dotfiles-doctor --upstream` flags new releases.
 set -euo pipefail
 
 VERSION=1.7.5
-SHA256=e61e9d8cee580dedbc2f4a516ef000fda8a32fdfd4aa97233771e48a9500ee1c
+SHA256=3ab56f02a073133fc3119e4cc71999f0a325984bf1518031fa8843d9b2f74cee
 
 arch=$(uname -m)
 if [[ $arch != x86_64 ]]; then
@@ -13,7 +14,7 @@ if [[ $arch != x86_64 ]]; then
 fi
 
 root=${XDG_DATA_HOME:-$HOME/.local/share}/rapidraw
-name=03_RapidRAW_v${VERSION}_ubuntu-24.04_amd64.AppImage
+name=03_tethering_RapidRAW_v${VERSION}_ubuntu-24.04_amd64.AppImage
 target=$root/$name
 current=$root/current
 mkdir -p "$root"
