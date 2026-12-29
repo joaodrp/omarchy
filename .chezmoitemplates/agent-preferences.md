@@ -75,7 +75,9 @@ In a codebase with a test suite:
 - Never mention your own tooling (plugins, skills, subagents, models) in commit or PR prose.
   Trailers the harness adds are exempt.
 - After merging a PR, switch to the default branch and pull.
-- Never commit directly to the default branch; branch first.
+- Never commit directly to the default branch; branch first. On my own repos, merge the
+  branch into the default branch and push once ready instead of opening a PR, unless I say
+  otherwise.
 
 ## Tools
 
