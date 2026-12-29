@@ -4,7 +4,6 @@ CLAUDE.md
 LICENSE
 LICENSES
 BOOTSTRAP.md
-.agents/skills/research-swarm/scripts/test_scout_swarm.py
 
 {{/* reboot-windows only where Limine has a Windows entry. */ -}}
 {{ if not (output "sh" "-c" "bootctl list --json=short 2>/dev/null | jq -r 'first(.[].id | select(startswith(\"Windows\"))) // empty' || true") -}}
