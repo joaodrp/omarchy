@@ -1,0 +1,27 @@
+#!/bin/bash
+# Merge curated OpenCode TUI/CLI preferences into ~/.config/opencode/cli.json.
+# Preserves runtime keys written by OpenCode; written only when it changes.
+set -e
+
+{{ template "merge-file.sh" }}
+
+config="$HOME/.config/opencode/cli.json"
+
+merge_file "$config" '{"$schema":"https://opencode.ai/v2/cli.json"}' jq '
+  ."$schema" = (."$schema" // "https://opencode.ai/v2/cli.json") |
+  . * {
+    theme: { name: "system" },
+    diffs: { wrap: "word" },
+    session: {
+      sidebar: "auto",
+      scrollbar: false,
+      thinking: "hide",
+      permissions: "autoaccept"
+    },
+    animations: true,
+    tabs: { indicators: "status" },
+    scroll: { acceleration: false },
+    prompt: { image_preview: true },
+    attention: { notifications: true },
+    terminal: { copy: "select" }
+  }'

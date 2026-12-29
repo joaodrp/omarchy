@@ -1,0 +1,34 @@
+#!/bin/bash
+# Merge curated Pi settings and packages into ~/.pi/agent/settings.json.
+# Preserves Pi runtime state (changelog versions, default model/provider/thinking)
+# and any extra packages added by hand; written only when it changes.
+set -e
+
+{{ template "merge-file.sh" }}
+
+config="$HOME/.pi/agent/settings.json"
+
+merge_file "$config" '{}' jq '
+  . * {
+    collapseChangelog: true,
+    quietStartup: true,
+    theme: "dark",
+    hideThinkingBlock: true,
+    editorPaddingX: 1,
+    terminal: {
+      showTerminalProgress: true,
+      clearOnShrink: false
+    }
+  } |
+  .packages = (
+    ((.packages // [])
+      | map(select(
+          (. != "git:github.com/DietrichGebert/ponytail")
+          and (. != "npm:pi-subagents")
+          and ((type == "object" and .source == "npm:@plannotator/pi-extension") | not)
+        )))
+    + [
+      { source: "npm:@plannotator/pi-extension", skills: [] },
+      "npm:pi-subagents"
+    ]
+  )'
