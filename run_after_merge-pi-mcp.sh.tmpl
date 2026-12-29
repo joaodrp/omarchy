@@ -1,0 +1,23 @@
+#!/bin/bash
+# Add the MCP servers in .chezmoidata/mcp-servers.toml to Pi's
+# ~/.pi/agent/mcp.json. Servers load their API keys via the agent-secrets
+# wrapper.
+#
+# Preserves servers added by hand; written only when it changes.
+set -e
+
+{{ template "merge-file.sh" }}
+
+config="$HOME/.pi/agent/mcp.json"
+
+servers={{ .mcp_servers | toJson | shellQuote }}
+# Ours are the ones run through with-agent-secrets: drop those no longer listed.
+merge_file "$config" '{"$schema":"https://pi.dev/schemas/mcp.schema.json"}' jq -s --argjson servers "$servers" '
+  (.[0] // {}) |
+  ."$schema" = (."$schema" // "https://pi.dev/schemas/mcp.schema.json") |
+  .mcpServers = ((.mcpServers // {}) | with_entries(select(.value.command != "with-agent-secrets"
+    or (.key as $k | $servers | has($k))))) |
+  .mcpServers += ($servers | map_values({
+    command: "with-agent-secrets",
+    args: (["--only", ((.env // {}) | keys | sort | join(",")), "--"] + (.command // ["npx", "-y", .package]))
+  }))'

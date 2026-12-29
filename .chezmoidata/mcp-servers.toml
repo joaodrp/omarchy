@@ -1,4 +1,4 @@
-# MCP servers for every agent (Claude Code, Codex, OpenCode, Antigravity).
+# MCP servers for every agent (Claude Code, Codex, OpenCode, Pi, Antigravity).
 # Each runs `command`, or `npx -y <package>`, through with-agent-secrets, which
 # loads its env from the file refresh-agent-secrets fills from these 1Password
 # references.
