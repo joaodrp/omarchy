@@ -14,6 +14,8 @@ config="$HOME/.config/opencode/opencode.json"
 servers={{ .mcp_servers | toJson | shellQuote }}
 # Ours are the ones run through with-agent-secrets: drop those no longer listed.
 merge_file "$config" '{}' jq --argjson servers "$servers" '
+  .websearch = ((.websearch // {}) + {provider: (.websearch.provider // "tinyfish")}) |
+  .permissions = ((.permissions // []) | map(select(.action != "websearch" or .resource != "*")) + [{"action": "websearch", "resource": "*", "effect": "allow"}]) |
   .mcp = ((.mcp // {}) | with_entries(select(.value.command[0]? != "with-agent-secrets"
     or (.key as $k | $servers | has($k))))) |
   .mcp += ($servers | map_values({
