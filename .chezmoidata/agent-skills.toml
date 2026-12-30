@@ -17,3 +17,8 @@ commit = "2d1ce9627c611d24f510dfc2e05a123fa509d2f6"
 repo = "brave/brave-search-skills"
 path = "skills/bx"
 commit = "f6ca7fe53fe841a68f70c6221b8f3056c46bfeaf"
+
+[agent_skills.modern-web-guidance]
+repo = "GoogleChrome/modern-web-guidance"
+path = "skills/modern-web-guidance"
+commit = "f86bda736bdb4cf7391e097b74adb0c2c8b700d0"
