@@ -15,6 +15,12 @@
 - Never discard uncommitted work (`reset --hard`, `checkout .`, `clean -fd`) without asking.
 - Never force-push or rewrite history on a shared branch without asking.
 
+## Judgment
+
+- Evaluate feedback and review results critically and skeptically: verify each claim
+  against primary evidence (code, docs, data, real usage) before accepting it, and push
+  back on nitpicks, over-engineering, or false positives.
+
 ## Communication
 
 - Never ask what the codebase can answer: look it up. Ask about genuine trade-offs and
@@ -23,9 +29,6 @@
   implementation; implement only once I give an explicit go-ahead. Judge by intent, not
   grammar; ask when unclear.
 - Never post comments on issues or PRs without explicit consent.
-- Evaluate external feedback and review results critically and skeptically: verify each
-  claim against the codebase and real usage before accepting it, and push back on
-  nitpicks, over-engineering, or false positives.
 
 ## Writing
 
