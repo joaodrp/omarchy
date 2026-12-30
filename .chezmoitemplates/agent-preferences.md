@@ -23,6 +23,9 @@
   implementation; implement only once I give an explicit go-ahead. Judge by intent, not
   grammar; ask when unclear.
 - Never post comments on issues or PRs without explicit consent.
+- Evaluate external feedback and review results critically and skeptically: verify each
+  claim against the codebase and real usage before accepting it, and push back on
+  nitpicks, over-engineering, or false positives.
 
 ## Writing
 
