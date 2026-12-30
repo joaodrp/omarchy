@@ -9,6 +9,7 @@ set -e
 config="$HOME/.pi/agent/settings.json"
 
 merge_file "$config" '{}' jq '
+  "./vendor/pi-compact-tools" as $compact |
   . * {
     collapseChangelog: true,
     quietStartup: true,
@@ -26,9 +27,14 @@ merge_file "$config" '{}' jq '
           (. != "git:github.com/DietrichGebert/ponytail")
           and (. != "npm:pi-subagents")
           and ((type == "object" and .source == "npm:@plannotator/pi-extension") | not)
+          and ((if type == "object" then .source else . end) != $compact)
         )))
     + [
       { source: "npm:@plannotator/pi-extension", skills: [] },
-      "npm:pi-subagents"
+      "npm:pi-subagents",
+      (first(.packages[]? | objects | select(.source == $compact)) // $compact)
     ]
   )'
+
+merge_file "$HOME/.pi/agent/compact-tools.json" '{}' jq '
+  . * { style: "compact", mode: "normal", thinking: false, working: false }'
