@@ -13,11 +13,6 @@ repo = "readwiseio/readwise-skills"
 path = "skills/readwise-cli"
 commit = "2d1ce9627c611d24f510dfc2e05a123fa509d2f6"
 
-[agent_skills.bx]
-repo = "brave/brave-search-skills"
-path = "skills/bx"
-commit = "f6ca7fe53fe841a68f70c6221b8f3056c46bfeaf"
-
 [agent_skills.modern-web-guidance]
 repo = "GoogleChrome/modern-web-guidance"
 path = "skills/modern-web-guidance"
