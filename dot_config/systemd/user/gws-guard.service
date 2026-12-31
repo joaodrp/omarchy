@@ -1,0 +1,15 @@
+[Unit]
+Description=gws-guard hardened Google Workspace MCP and CLI daemon
+ConditionFileNotEmpty=%h/.config/gws-guard/config.toml
+ConditionFileIsExecutable=%h/.local/bin/gws-guard
+
+[Service]
+Type=simple
+ExecStartPre=/usr/bin/mkdir -p -m 0750 %h/.local/state/gws-guard/run
+ExecStart=%h/.local/bin/gws-guard daemon --socket %h/.local/state/gws-guard/run/gws-guard.sock
+Restart=on-failure
+RestartSec=5
+UMask=0077
+
+[Install]
+WantedBy=default.target

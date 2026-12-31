@@ -5,6 +5,8 @@
 # tailnet LLM endpoints via the host's Tailscale DNS and routes.
 [Unit]
 Description=OpenBot headless server (rootless Podman)
+Wants=gws-guard.service
+After=gws-guard.service
 
 [Container]
 ContainerName=openbot
@@ -14,6 +16,8 @@ ShmSize=1g
 UserNS=keep-id:uid=1000,gid=1000
 Volume=openbot-data:/data
 Volume=%h/Obsidian/Personal:/data/Obsidian/Personal
+Volume=%h/.local/state/gws-guard/run:/run/gws-guard:ro
+Environment=GWS_GUARD_SOCKET=/run/gws-guard/gws-guard.sock
 NoNewPrivileges=true
 SeccompProfile=%h/.config/openbot/seccomp.json
 StopTimeout=60
