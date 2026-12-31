@@ -12,6 +12,7 @@ if ! command -v podman >/dev/null 2>&1; then
 fi
 
 mkdir -p "$HOME/Obsidian/Personal"
+mkdir -p -m 0750 "$HOME/.local/state/gws-guard/run"
 
 # Clean handoff from an ad-hoc OpenBot container to the Quadlet-managed
 # `openbot.service`. Refuse if an unrelated container holds the name `openbot`
