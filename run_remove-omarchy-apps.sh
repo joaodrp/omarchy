@@ -5,12 +5,13 @@ set -e
 
 # Basecamp and HEY are omarchy's, re-copied on every
 # `omarchy refresh applications`; Claude and Hermes Web are superseded by their
-# desktop apps.
+# desktop apps; Perplexity is replaced by Exa.
 REMOVE_DESKTOP_FILES=(
     "Basecamp.desktop"
     "HEY.desktop"
     "Claude.desktop"
     "Hermes Web.desktop"
+    "Perplexity.desktop"
 )
 
 apps_dir="$HOME/.local/share/applications"

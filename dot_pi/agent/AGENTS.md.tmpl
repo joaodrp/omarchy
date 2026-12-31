@@ -1,0 +1,9 @@
+{{ template "agent-preferences.md" . -}}
+{{/* Shared preferences come from .chezmoitemplates/agent-preferences.md above.
+     Add Pi-specific rules below. */}}
+
+## Pi
+
+- Use Exa MCP (`web_search_exa`, `agent_run`, `agent_run_status`) instead of the built-in `web_search` tool.
+- Use `defuddle` first for known URLs; fall back to `web_fetch_exa` or the built-in `web_fetch` tool when `defuddle` cannot read the page.
+

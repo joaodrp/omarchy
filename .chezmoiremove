@@ -6,3 +6,8 @@
 .config/omarchy/plugins/crmne.omacal
 # dns-controld runs as root, so it is installed root-owned in /usr/local/bin.
 .local/bin/dns-controld
+# Replaced by Exa MCP.
+.agents/skills/bx
+.claude/skills/bx
+.local/bin/bx-research
+.config/brave-search

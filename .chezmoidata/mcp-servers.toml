@@ -3,9 +3,9 @@
 # loads its env from the file refresh-agent-secrets fills from these 1Password
 # references.
 
-[mcp_servers.perplexity]
-package = "@perplexity-ai/mcp-server@1.5.0"
-env = { PERPLEXITY_API_KEY = "op://Personal/Perplexity/api_key" }
+[mcp_servers.exa]
+package = "exa-mcp-server@3.7.0"
+env = { EXA_API_KEY = "op://Private/Exa.ai/credential" }
 
 [mcp_servers.context7]
 package = "@upstash/context7-mcp@4.9.20"

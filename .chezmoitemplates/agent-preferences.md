@@ -1,9 +1,9 @@
 {{- /* Shared coding-agent preferences. Rendered into ~/.claude/CLAUDE.md,
-       ~/.codex/AGENTS.md, ~/.config/opencode/AGENTS.md, and
-       ~/.gemini/GEMINI.md (Antigravity), each of which
-       appends its own tool-specific section. Keep everything here portable
-       across agents; anything naming a single tool's features belongs in that
-       tool's file instead. */ -}}
+       ~/.codex/AGENTS.md, ~/.config/opencode/AGENTS.md, ~/.pi/agent/AGENTS.md,
+       and ~/.gemini/GEMINI.md (Antigravity), each of which appends its own
+       tool-specific section. Keep everything here portable across agents;
+       anything naming a single tool's features belongs in that tool's file
+       instead. */ -}}
 # User Preferences
 
 ## Safety
@@ -100,13 +100,12 @@ In a codebase with a test suite:
 ### Research & Web
 
 - **Context7 MCP** (`resolve-library-id`, `query-docs`) - Current library/framework/SDK/API docs. Use for any library question, even ones you think you know: training data goes stale on API details. Prefer it over web search.
-- **`bx` CLI** (Brave Search) - Web search, current events, quick facts, grounding: `bx "query"`. Use it instead of your own web search tools.
-- **`defuddle` CLI** - Read a web page's main content as Markdown: `defuddle parse <url> --md`. Use it for any web page; fetch raw files and JSON APIs directly instead.
-- **`agent-browser` CLI** - Browser automation and web testing; prefer it over any built-in browser tools. Also the fallback for JS-heavy or authenticated pages that `defuddle` cannot read. Pass `--profile ~/.agent-browser/profile` when a task needs an existing login; keep unauthenticated browsing on the default isolated profile.
+- **Exa MCP** (`web_search_exa`) - Web search, current events, quick facts, and grounding. Use it instead of built-in web search tools.
+- **Exa Agent** (`agent_run`, `agent_run_status`) - Deep research on complex topics requiring multi-step synthesis, verification, or structured results. Runs async; poll `agent_run_status` with the returned `runId` until complete.
+- **`defuddle` CLI** - Read a web page's main content as Markdown: `defuddle parse <url> --md`. Use it first for known URLs (free, local); fetch raw files and JSON APIs directly instead. Fall back to Exa's `web_fetch_exa` (paid per page) only when `defuddle` cannot read the page, and `agent-browser` for JS-heavy or authenticated pages.
+- **`agent-browser` CLI** - Browser automation and web testing; prefer it over any built-in browser tools. Also the fallback for JS-heavy or authenticated pages that `defuddle` and `web_fetch_exa` cannot read. Pass `--profile ~/.agent-browser/profile` when a task needs an existing login; keep unauthenticated browsing on the default isolated profile.
 - **hypruse MCP** - Desktop apps on Hyprland: read and operate windows through the accessibility tree, on the agent's own workspaces. Use agent-browser for web pages instead.
-- **`bx-research` CLI** - Deep research on complex topics requiring synthesis from multiple sources: `bx-research "topic"`; allow it up to 5 minutes. Use it instead of the `bx` skill's `bx answers`, whose default key covers search only.
 - **Inspecting a repo** - Clone it into a temp directory (`git clone --depth 1 <url> "$(mktemp -d)"`) and read it locally, rather than fetching files one at a time from the web or API.
-- **Perplexity MCP** - Fallback for deep research (`perplexity_research`) only when `bx-research` fails. Not for searches or quick questions.
 
 ## Meta
 
