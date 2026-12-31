@@ -60,6 +60,7 @@ Applies to all prose: chat replies, code comments, commit and PR bodies, docs.
 - Follow existing patterns in the codebase.
 - Comment only where a skilled reader couldn't infer intent from the code.
 - Verify claims about the codebase by reading or searching it, not assuming; flag uncertainty and how to check.
+- On any user-facing change (CLI, flags, API, UI, config), scan and update affected docs, examples, and visual assets in the same pass.
 - Verify before finishing: re-check each requirement, run tests and lint, then state what you changed, what you verified, and what you couldn't.
 
 ### Bug Fixes
