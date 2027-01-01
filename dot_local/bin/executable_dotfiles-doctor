@@ -208,6 +208,10 @@ if [ -z "$upstream" ]; then
     fi
     check "OpenBot desktop client installed" "chezmoi apply" \
         bash -c '[ -x "$HOME/.local/bin/openbot-desktop" ] && [ -x "${XDG_DATA_HOME:-$HOME/.local/share}/openbot/current" ]'
+    check "T3 Code installed with telemetry disabled" "chezmoi apply" \
+        bash -c '[ -x "$HOME/.local/share/t3code/T3-Code.AppImage" ] && grep -qxF "DO_NOT_TRACK=1" "$HOME/.config/environment.d/10-t3code-privacy.conf" && grep -qxF "T3CODE_TELEMETRY_ENABLED=false" "$HOME/.config/environment.d/10-t3code-privacy.conf" && grep -qxF "DO_NOT_TRACK=1" "${T3CODE_HOME:-$HOME/.t3}/service.env" && grep -qxF "T3CODE_TELEMETRY_ENABLED=false" "${T3CODE_HOME:-$HOME/.t3}/service.env"'
+    check "T3 Code background service running" "chezmoi apply; systemctl --user status t3code.service" \
+        systemctl --user is-active --quiet t3code.service
     if [ "$(chezmoi execute-template '{{ and (hasKey . "openbot_server") .openbot_server }}' 2>/dev/null)" = true ]; then
         openbot_user="${USER:-$(id -un)}"
         check "OpenBot server running (Podman Quadlet)" "systemctl --user restart openbot.service; journalctl --user -u openbot.service" \
