@@ -19,7 +19,20 @@ merge_file "$config" '{}' jq '
     terminal: {
       showTerminalProgress: true,
       clearOnShrink: false
-    }
+    },
+    enabledModels: [
+      "openai-codex/gpt-6.3-astra",
+      "openai-codex/gpt-6.2-sol",
+      "openai-codex/gpt-6.1-terra",
+      "openai-codex/gpt-6-luna",
+      "pgx/mistral5-nano",
+      "pgx/muse-glimmer-1.5",
+      "pgx/inkling-2-mini",
+      "pgx/gemma-4",
+      "pgx/mistral5-nano-uncensored",
+      "pgx/muse-glimmer-1.5-uncensored",
+      "pgx/inkling-2-mini-uncensored"
+    ]
   } |
   .packages = (
     ((.packages // [])
