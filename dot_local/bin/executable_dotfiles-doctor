@@ -403,14 +403,33 @@ if [ -n "$src" ]; then
             ok "$repo pinned at its latest release ($pin)"
         else
             opt "$repo: $latest released, pinned at $pin" \
-                "review https://github.com/$repo/compare/v$pin...v$latest for security and compatibility, then bump VERSION and SHA256 in $file"
+                "review https://github.com/$repo/compare/v$pin...v$latest for security and compatibility, then bump VERSION (and SHA256, where pinned) in $file"
         fi
     done <<'PINS'
 CyberTimon/RapidRAW run_onchange_after_install-rapidraw.sh
+joaodrp/hypr-cleanup-mode run_onchange_install-cleanup-mode.sh
 LewisOrton/tailremote run_onchange_after_install-tailremote.sh.tmpl
 openbot-hub/openbot run_onchange_after_install-openbot.sh
 zzwong/rex-ox run_onchange_after_install-rex-ox.sh
 PINS
+fi
+# Pi Compact Tools is a pinned npm tarball in .chezmoiexternal.toml.tmpl, not a
+# mise tool; flag it against the registry the same way.
+if [ -n "$src" ]; then
+    pin=$(sed -nE 's|.*pi-compact-tools/-/pi-compact-tools-([0-9][^/]*)\.tgz.*|\1|p' \
+        "$src/.chezmoiexternal.toml.tmpl" 2>/dev/null)
+    if [ -n "$pin" ]; then
+        if ! latest=$(timeout 20 mise latest npm:pi-compact-tools 2>/dev/null) || [ -z "$latest" ]; then
+            unk "npm:pi-compact-tools: could not check the latest release" "check the network"
+        elif [ "$latest" = "$pin" ]; then
+            ok "npm:pi-compact-tools pinned at its latest release ($pin)"
+        elif [ "$(printf '%s\n' "$latest" "$pin" | sort -V | tail -n1)" = "$pin" ]; then
+            ok "npm:pi-compact-tools pinned at $pin, ahead of mise's latest ($latest)"
+        else
+            opt "npm:pi-compact-tools: $latest released, pinned at $pin" \
+                "review the release for security and compatibility, then bump the version and checksum.sha256 in .chezmoiexternal.toml.tmpl"
+        fi
+    fi
 fi
 # Rex is pinned to a package in Superlogical's pacman repo, not a GitHub release.
 if [ -n "$src" ]; then

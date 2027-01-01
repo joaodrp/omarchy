@@ -12,8 +12,8 @@ set -e
 
 SDK="$HOME/Android/Sdk"
 CMDLINE="$SDK/cmdline-tools/latest"
-ZIP=commandlinetools-linux-16111833_latest.zip
-SHA256=0877a1d048fe4a24efe2eff536ca4223f7adeb58648bb81909d33c446918cfa8
+ZIP=commandlinetools-linux-17093898_latest.zip
+SHA256=c71a5ad028f8cd0ed744b0876beb0007f93d082a7ba3e215685bb2b6420da9d3
 
 # sdkmanager needs only the JDK the vendored mise config declares, run through
 # mise exec since this can precede mise's shell activation. Installing every
