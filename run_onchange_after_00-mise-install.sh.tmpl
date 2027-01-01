@@ -26,7 +26,9 @@ mise exec -- cdctl completions bash >"$tmp"
 mv -f "$tmp" "$compdir/cdctl"
 
 # Todoist CLI agent skills; refreshed only when the pinned td version in
-# dot_config/mise/config.toml is bumped after review.
-for agent in claude-code codex pi universal; do
+# dot_config/mise/config.toml is bumped after review. Pi reads the universal
+# copy in ~/.agents/skills/todoist-cli, so skip a duplicate under ~/.pi/agent.
+for agent in claude-code codex universal; do
     mise exec -- td skill install --force "$agent" >/dev/null
 done
+rm -rf "$HOME/.pi/agent/skills/todoist-cli"
