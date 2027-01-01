@@ -16,7 +16,7 @@ servers={{ .mcp_servers | toJson | shellQuote }}
 # servers run through with-agent-secrets: drop those no longer listed.
 merge_file "$config" '{}' jq --argjson servers "$servers" '
   .websearch = false |
-  .permissions = ((.permissions // []) | map(select(.action != "websearch" or .resource != "*"))) |
+  .permissions = ((.permissions // []) | map(select(.action != "websearch" or .resource != "*" or .effect != "allow"))) |
   .mcp = ((.mcp // {}) | with_entries(select(.value.command[0]? != "with-agent-secrets"
     or (.key as $k | $servers | has($k))))) |
   .mcp += ($servers | map_values({
