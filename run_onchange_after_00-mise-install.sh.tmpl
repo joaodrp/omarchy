@@ -16,6 +16,10 @@ mise install
 # they are already present, so key it on the directory it creates.
 [ -d "$HOME/.agent-browser/browsers" ] || mise exec -- agent-browser install
 
+# Disable OpenCode Browse auto-updates in stored state as well as MCP env so
+# manual `browse pair`/`browse serve` runs keep mise's version pin.
+mise exec -- browse update --mode off >/dev/null
+
 # cdctl completions: bash-completion lazy-loads by command name from this dir,
 # so no bashrc sourcing is needed. Atomic write so readers never see a half file.
 compdir="${XDG_DATA_HOME:-$HOME/.local/share}/bash-completion/completions"

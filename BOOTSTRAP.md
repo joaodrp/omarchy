@@ -141,6 +141,7 @@ Then open the agent and say: *bootstrap this machine from joaodrp/omarchy*.
   sudo systemctl restart systemd-resolved NetworkManager
   ```
 - YubiKey: plug it in, `omarchy-yubikey-enroll`, `chezmoi apply`.
+- OpenCode Browse (real-browser MCP, human): install the [OpenCode Browse](https://chromewebstore.google.com/detail/mfnicocicmmlkpjnaffgihfjhdgjkdjg) extension in Brave, run `browse update --mode off` (so manual runs stay pinned alongside mise), then run `browse pair` and enter the one-time code under **Extensions -> browse -> Options -> advanced -> Pairing code**. Skip `browse install`: chezmoi wires `browse mcp` into every agent config. Check: `browse pair --list` lists Brave.
 - Thunderbolt keyboard at LUKS: `auto` decides on the first apply with the dock attached; see `run_after_thunderbolt-keyboard-at-luks.sh.tmpl`.
 - Secure Boot (opt-in): *Setup > Security > Secure Boot* in the Omarchy menu, following Omarchy's Secure Boot guide. A Limine machine first moves to systemd-boot; that move can't be undone and deletes older snapshots. With Windows and BitLocker, save the recovery key off the machine and suspend BitLocker (`manage-bde -protectors -disable C: -RebootCount 0`) before touching firmware keys, and resume it from Windows started through the firmware's boot menu. Check: `sudo omarchy boot secure status` passes every line.
 - Hermes gateway (gateway machines only, human):

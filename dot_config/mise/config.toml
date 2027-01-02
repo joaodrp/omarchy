@@ -17,6 +17,8 @@ node = "lts"
 # Pinned: holds Todoist credentials and writes agent skills; bump after reviewing the release.
 "npm:@todoist/cli" = "8.2.0"
 # Pinned: third-party and privileged; bump after reviewing the release.
+"npm:@opencode/browse" = "0.5.4"
+# Pinned: third-party and privileged; bump after reviewing the release.
 "npm:agent-browser" = "0.45.1"
 "npm:defuddle" = "latest"
 # Pinned (holds Obsidian Sync credentials); official obsidianmd/obsidian-headless CLI.
